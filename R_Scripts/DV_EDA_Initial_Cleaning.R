@@ -23,25 +23,24 @@ nypd |>
 
 
 # OFFENSE CODE: is there one description per code (ky_cd -> ofns_desc)?
-# Step 1: reference table with one row per offence code and its description
+# 1) reference table with one row per offence code and its description
 ky_table <- nypd |>
   count(ky_cd, ofns_desc) |>
   arrange(ky_cd)
 
-# Step 2: codes with more than one description (an empty result means all good)
+# 2) codes with more than one description (an empty result means all good)
 ky_table |>
   count(ky_cd) |>
   filter(n > 1)
+## We have 12 codes with different descriptions
 
-# Step 3: add the severity level (law_cat_cd)
+# 3) add the severity level (law_cat_cd)
 ky_law <- nypd |>
   count(ky_cd, ofns_desc, law_cat_cd) |>
   arrange(ky_cd)
 
 # Codes that appear with more than one severity level
-ky_law |>
-  count(ky_cd) |>
-  filter(n > 1)
+nypd |> count(ky_cd, law_cat_cd) |> count(ky_cd) |> filter(n > 1)
 
 # Inspect the codes with more than one description
 # (12 codes in our data: 116, 120, 124, 125, 126, 343, 345, 361, 363, 364, 675, 677)
@@ -50,14 +49,15 @@ problem_codes <- ky_table |>
   filter(n > 1) |>
   pull(ky_cd)
 
+# To see the cases
 ky_table |>
   filter(ky_cd %in% problem_codes) |>
   arrange(ky_cd)
-# Look for: same text written differently, NA/"(null)", or really different offences.
-# DECISION: one rule per type of problem (not one per code), written in the cleaning script.
+# TO LOOK FOR: same text written differently, NA/(null) or really different offences.
+# DECISION: one rule per type of problem (not one per code)
 
 
-# Occurrence dates: impossible and inconsistent values
+# OCCURENCE DATES: impossible and inconsistent values
 # old_occurrence = occurred_on before 2020-01-01 (16 630 rows). 
 # It mixes genuine late reports with impossible years (e.g. 1015, 1900).
 
@@ -66,6 +66,7 @@ nypd |>
   filter(old_occurrence) |>
   count(year = as.integer(format(occurred_on, "%Y"))) |>
   arrange(year)
+# DECISION: where to cut?
 
 # Offences recorded as occurring after being reported
 after_report <- nypd |>
@@ -77,57 +78,12 @@ after_report <- nypd |>
 nrow(after_report)
 head(after_report, 20)
 
-# Are the suspicious rows worse in other columns? (cutoff is a placeholder)
-nypd |>
-  mutate(suspicious = occurred_on < as.Date("2015-01-01")) |>
-  group_by(suspicious) |>
-  summarise(
-    n = n(),
-    pct_borough_na = mean(is.na(boro_nm)) * 100,
-    pct_coords_na = mean(is.na(latitude)) * 100,
-    pct_hour_na = mean(is.na(hour)) * 100
-  )
 
-# DECISION: cutoff chosen after inspecting the years above (adjust it).
-# We set occurred_on to NA instead of dropping the row, so the complaint still
-# counts for questions that do not depend on the date (borough, premises, ...).
-cutoff <- as.Date("2015-01-01")
-
-nypd_clean <- nypd |>
-  mutate(
-    occurred_on = if_else(occurred_on < cutoff, as.Date(NA), occurred_on),
-    occurred_at = if_else(is.na(occurred_on), as.POSIXct(NA), occurred_at)
-  )
-
-sum(is.na(nypd_clean$occurred_on))
-min(nypd_clean$occurred_on, na.rm = TRUE)
-
-
-# ---------------------------------------------------------------------------
-# 5. Reporting delay (reported_on - occurred_on) by completion status
-# ---------------------------------------------------------------------------
-delay_data <- nypd |>
-  filter(!is.na(occurred_on), occurred_on >= cutoff) |>
-  mutate(delay_days = as.integer(reported_on - occurred_on))
-
-delay_data |>
-  group_by(crm_atpt_cptd_cd) |>
-  summarise(
-    n = n(),
-    median = median(delay_days),
-    p90 = quantile(delay_days, 0.9),
-    max = max(delay_days),
-    n_negative = sum(delay_days < 0)
-  )
-
-
-# ---------------------------------------------------------------------------
-# 6. Attempted vs completed by report year
-# ---------------------------------------------------------------------------
+# ATTEMPTED vs COMPLETED by report year
 # report_year is used (not occurrence year): it has no impossible dates.
 # 2026 only goes up to June, so compare proportions, not raw counts.
 
-# DECISION: drop the 161 rows with "(null)" completion status (about 0.005%)
+# DECISION: drop the 161 rows with "(null)" completion status (about 0.005%)?
 status_year <- nypd |>
   filter(crm_atpt_cptd_cd != "(null)") |>
   count(report_year, crm_atpt_cptd_cd)
@@ -139,13 +95,11 @@ status_year |>
   filter(crm_atpt_cptd_cd == "ATTEMPTED")
 
 
-# ---------------------------------------------------------------------------
-# 7. Most frequent offence types per report year
-# ---------------------------------------------------------------------------
+# Most frequent offence types per report year
 # Check the offence column for missing values first
 count(nypd, ofns_desc, sort = TRUE) |> slice_head(n = 15)
 
-# Pick the most frequent offence types (adjust n to the group's decision)
+# Pick the most 5 frequent offence types
 top_offences <- nypd |>
   count(ofns_desc, sort = TRUE) |>
   slice_head(n = 5) |>

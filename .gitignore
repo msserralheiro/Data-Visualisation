@@ -1,0 +1,19 @@
+# RStudio / R session files
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.Renviron
+.RDataTmp*
+*_cache/
+rsconnect/
+
+# macOS
+.DS_Store
+
+# Word temporary files
+~$*
+
+# Data is shared outside git - keep only the folder
+Data/*
+!Data/.gitkeep

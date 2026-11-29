@@ -101,101 +101,17 @@ ggsave(
   dpi = 300
 )
 
-# Step 7 - add borough population data
-# Population source - 2020 US Census
-# Use the same population figures as in the previous borough 
-# analysis - DV_Borough_Analysis_2024_2025.R.
-# Population is held constant across the analysis period.
-
-pop_2020 <- data.frame(
-  boro_nm = c("BRONX", "BROOKLYN", "MANHATTAN",
-              "QUEENS", "STATEN ISLAND"),
-  pop = c(1472654, 2736074, 1694251,
-          2405464, 495747)
-)
-
-# Step 8 - join monthly complaints with borough population
-
-monthly_borough_pop <- monthly_borough |>
-  left_join(pop_2020, by = "boro_nm")
-
-# Step 9 - calculate monthly complaints per 1,000 residents
-
-monthly_borough_pop <- monthly_borough_pop |>
-  mutate(per_1000 = complaints / pop * 1000)
-
-# Step 10 - visualize monthly complaints per 1,000 residents
-
-p_monthly_pop <- ggplot(
-  monthly_borough_pop,
-  aes(
-    x = month,
-    y = per_1000,
-    colour = boro_nm,
-    group = boro_nm,
-    text = paste0(
-      "Borough: ", boro_nm,
-      "<br>Month: ", format(month, "%B %Y"),
-      "<br>Complaints per 1,000: ", round(per_1000, 2)
-    )
-  )
-) +
-  geom_line(linewidth = 1) +
-  scale_x_date(date_breaks = "3 months", date_labels = "%b %Y") +
-  labs(
-    title = "Monthly NYPD Complaints per 1,000 Residents by Borough",
-    subtitle = "Occurrence dates: January 2024 - June 2026",
-    x = "Month",
-    y = "Complaints per 1,000 residents",
-    colour = "Borough",
-    caption = "Population: 2020 US Census (fixed denominator)"
-  ) +
-  theme_minimal()
-
-p_monthly_pop
-
-# Step 11 - save monthly population-adjusted chart
-
-ggsave(
-  filename = "Figures/Nov22_ProgressCheck/Temporal_Patterns/Monthly_Borough_Complaints_Per_1000.png",
-  plot = p_monthly_pop,
-  width = 12,
-  height = 6,
-  dpi = 300
-)
-
 ### Preliminary Findings - Research Question 1
 
-# Brooklyn has the highest monthly complaint counts
-# in absolute numbers.
+# Brooklyn has the highest monthly complaint counts in absolute numbers.
 
-# When adjusted for population, the Bronx has the highest monthly 
-# complaints per 1,000 residents, followed by Manhattan.  
-
-# Monthly counts fluctuate across the chosen period, with some
-# similar peaks and declines across boroughs.
-
-# The patterns suggest possible seasonality, but the
-# Jan-Jun comparison shows differences across years.
-# The results don't confirm a consistent seasonal pattern.
-
-# Population-adjusted comparisons use fixed 2020 Census
-# numbers and don't represent individual crime risk.
-
-
-# Step 12 - convert monthly complaint chart to interactive Plotly
+# Step 7 - convert monthly complaint chart to interactive Plotly
 
 p_monthly_interactive <- ggplotly(p_monthly, tooltip = "text")
 
 p_monthly_interactive
 
-# Step 13 - convert population-adjusted chart to interactive Plotly
-
-p_monthly_pop_interactive <- ggplotly(p_monthly_pop, tooltip = "text")
-
-p_monthly_pop_interactive
-
-# Step 14 - save interactive monthly complaint chart
+# Step 8 - save interactive monthly complaint chart
 
 htmlwidgets::saveWidget(
   p_monthly_interactive,
@@ -203,15 +119,71 @@ htmlwidgets::saveWidget(
   selfcontained = TRUE
 )
 
-# Step 15 - save interactive population-adjusted chart
+### POPULATION-ADJUSTED MONTHLY RATE
 
-htmlwidgets::saveWidget(
-  p_monthly_pop_interactive,
-  file = "Figures/Nov22_ProgressCheck/Temporal_Patterns/Monthly_Borough_Complaints_Per_1000.html",
-  selfcontained = TRUE
+# Step 9 - add borough population and compute per-1,000 rate
+
+pop_2020 <- data.frame(
+  boro_nm = c("BRONX", "BROOKLYN", "MANHATTAN", "QUEENS", "STATEN ISLAND"),
+  pop     = c(1472654, 2736074, 1694251, 2405464, 495747)
 )
 
-# Step 16 - prepare January-June comparison for 2024, 2025 and 2026
+monthly_rate <- monthly_borough |>
+  left_join(pop_2020, by = "boro_nm") |>
+  mutate(per_1000 = complaints / pop * 1000,
+         bronx    = boro_nm == "BRONX",
+         borough  = tools::toTitleCase(tolower(boro_nm)))
+
+months_bronx_top <- monthly_rate |>
+  group_by(month) |>
+  slice_max(per_1000, n = 1) |>
+  ungroup() |>
+  summarise(bronx = sum(boro_nm == "BRONX"), months = n())
+
+# Step 10 - visualize population-adjusted monthly complaint rate
+
+end_labels <- monthly_rate |>
+  filter(month == max(month))
+
+p_monthly_rate <- ggplot(monthly_rate,
+                         aes(x = month, y = per_1000, group = borough,
+                             colour    = bronx,
+                             linewidth = bronx)) +
+  geom_line() +
+  geom_text(data = end_labels,
+            aes(label = borough), hjust = -0.1, size = 3.6,
+            show.legend = FALSE) +
+  scale_colour_manual(values    = c(`TRUE` = "#E8792F", `FALSE` = "#9AA3AB"), guide = "none") +
+  scale_linewidth_manual(values = c(`TRUE` = 1.3,       `FALSE` = 0.7),       guide = "none") +
+  scale_x_date(date_breaks = "6 months", date_labels = "%b %Y",
+               expand = expansion(mult = c(0.01, 0.12))) +
+  scale_y_continuous(breaks = 3:8) +
+  labs(title    = paste0("The Bronx has the highest complaint rate of any borough in all ",
+                         months_bronx_top$months, " months"),
+       subtitle = "Complaints per 1,000 residents, by month of occurrence (January 2024 - June 2026)",
+       x = NULL, y = "Complaints per 1,000 residents",
+       caption  = paste("Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2024 to June 2026)",
+                        "Population: U.S. Census Bureau, 2020 Census (fixed), via NYC Department of City Planning",
+                        sep = "\n")) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title       = element_text(face = "bold"),
+        plot.caption     = element_text(hjust = 1),
+        panel.grid.minor = element_blank())
+
+p_monthly_rate
+
+# Step 11 - save population-adjusted chart
+
+ggsave(
+  filename = "Figures/Nov22_ProgressCheck/Temporal_Patterns/Monthly_Borough_Complaints_Per_1000.png",
+  plot = p_monthly_rate,
+  width = 10,
+  height = 6,
+  dpi = 300,
+  bg = "white"
+)
+
+# Step 12 - prepare January-June comparison for 2024, 2025 and 2026
 # Use monthly complaint counts already aggregated by borough.
 # Compare the same six months across all three years.
 
@@ -222,7 +194,7 @@ monthly_comparison <- monthly_borough |>
   ) |>
   filter(month_num <= 6)
 
-# Step 17 - visualize Jan-Jun complaint trends across three years
+# Step 13 - visualize Jan-Jun complaint trends across three years
 
 p_comparison <- ggplot(
   monthly_comparison,
@@ -251,7 +223,7 @@ p_comparison <- ggplot(
 
 p_comparison
 
-# Step 18 - calculate the number of days in each month
+# Step 14 - calculate the number of days in each month
 # This allows us to compare average daily complaints across months.
 
 monthly_comparison <- monthly_comparison |>
@@ -261,13 +233,13 @@ monthly_comparison <- monthly_comparison |>
     )
   )
 
-# Step 19 - calculate average daily complaints by borough
+# Step 15 - calculate average daily complaints by borough
 # Adjust monthly counts for differences in the number of days.
 
 monthly_comparison <- monthly_comparison |>
   mutate(avg_daily = complaints / days_in_month)
 
-# Step 20 - visualize average daily complaints across three years
+# Step 16 - visualize average daily complaints across three years
 
 p_daily_comparison <- ggplot(
   monthly_comparison,
@@ -296,7 +268,7 @@ p_daily_comparison <- ggplot(
 
 p_daily_comparison
 
-# Step 21 - save average daily complaint comparison chart
+# Step 17 - save average daily complaint comparison chart
 
 ggsave(
   filename = "Figures/Nov22_ProgressCheck/Temporal_Patterns/Average_Daily_Complaints_Jan_Jun.png",
@@ -335,13 +307,13 @@ ggsave(
 # Analysis - complaint counts by hour and borough
 # Visualization - hourly complaint trends (ggplot2 + Plotly)
 
-# Step 22 - count complaints by hour and borough
+# Step 18 - count complaints by hour and borough
 # Use occurrence hour to identify when complaints are concentrated.
 
 hourly_borough <- nypd_borough |>
   count(boro_nm, hour, name = "complaints")
 
-# Step 23 - visualize hourly complaint patterns by borough
+# Step 19 - visualize hourly complaint patterns by borough
 
 p_hourly <- ggplot(
   hourly_borough,
@@ -386,7 +358,7 @@ p_hourly
 # be confirmed from the data. For this analysis, all records
 # were retained.
 
-# Step 24 - save hourly complaint chart
+# Step 20 - save hourly complaint chart
 
 ggsave(
   filename = "Figures/Nov22_ProgressCheck/Temporal_Patterns/Hourly_Borough_Complaints.png",
@@ -396,13 +368,13 @@ ggsave(
   dpi = 300
 )
 
-# Step 25 - convert hourly complaint chart to interactive Plotly
+# Step 21 - convert hourly complaint chart to interactive Plotly
 
 p_hourly_interactive <- ggplotly(p_hourly, tooltip = "text")
 
 p_hourly_interactive
 
-# Step 26 - save interactive hourly complaint chart
+# Step 22 - save interactive hourly complaint chart
 
 htmlwidgets::saveWidget(
   p_hourly_interactive,

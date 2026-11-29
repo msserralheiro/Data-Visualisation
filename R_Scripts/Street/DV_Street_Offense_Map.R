@@ -6,6 +6,9 @@ source("R_Scripts/DV_Bronx_Data.R")
 
 library(plotly)
 
+MIN_BLOCK_COUNT <- 5   # blocks with fewer complaints than this are excluded from the map;
+                       # avoids plotting single incidents whose offense breakdown is not meaningful
+
 
 ## 1. Data: one row per complaint, with readable offense names
 full_names <- c("CRIMINAL MISCHIEF & RELATED OF" = "CRIMINAL MISCHIEF & RELATED OFFENSES",
@@ -125,6 +128,7 @@ block_names <- data.frame(
 
 blocks <- bronx_offenses |>
   count(block, block_lat, block_lon) |>
+  filter(n >= MIN_BLOCK_COUNT) |>          # keep only blocks with a repeated pattern
   left_join(block_precinct, by = "block") |>
   left_join(block_top3, by = "block") |>
   left_join(block_top_offense, by = "block") |>
@@ -139,9 +143,12 @@ blocks <- bronx_offenses |>
                         " of ", format(n(), big.mark = ","), " blocks</div>", panel)) |>
   arrange(n)   
 
-# Checks: one row per block, every complaint counted once
-nrow(blocks) == n_distinct(blocks$block)  # TRUE
-sum(blocks$n) == nrow(bronx_street)       # TRUE
+# Checks
+nrow(blocks) == n_distinct(blocks$block)  # TRUE: one row per block
+# Blocks with < MIN_BLOCK_COUNT complaints are excluded; the denominator in the
+# panel ("rank X of Y blocks") counts only the blocks shown on the map
+sum(blocks$n)                             # complaints represented on the map
+nrow(bronx_street) - sum(blocks$n)        # complaints in excluded single/rare-incident blocks
 
 # Blocks per most common offense type (shown when an offense is clicked)
 count(blocks, top_offense, sort = TRUE) |> head(10)
@@ -153,7 +160,7 @@ count(blocks, top_offense, sort = TRUE) |> head(10)
 esri_base   <- "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
 esri_labels <- "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
 
-color_ticks <- c(1, 5, 25, 100, 500)
+color_ticks <- c(5, 25, 100, 500)
 
 fig_offense_map <- plot_ly(blocks,
                            type = "scattermapbox", mode = "markers",
@@ -164,7 +171,7 @@ fig_offense_map <- plot_ly(blocks,
                                          color = ~log10(n),
                                          colorscale = list(c(0, "#ffeda0"), c(0.35, "#feb24c"),
                                                            c(0.65, "#e31a1c"), c(1, "#4a0013")),
-                                         cmin = 0, cmax = log10(max(blocks$n)),
+                                         cmin = log10(MIN_BLOCK_COUNT), cmax = log10(max(blocks$n)),
                                          colorbar = list(title = "Complaints<br>per block",
                                                          tickvals = log10(color_ticks),
                                                          ticktext = color_ticks,

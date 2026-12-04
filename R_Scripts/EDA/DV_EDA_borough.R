@@ -18,7 +18,8 @@ library(dplyr)
 library(ggplot2)
 
 # Load the original NYPD dataset
-# Run DV_Data_Loading.R before this script.
+# Load the data only if it is not already in memory
+if (!exists("nypd")) source("R_Scripts/DV_Data_Loading.R")
 
 # Select complaints occurring in 2024 and 2026
 nypd_2024_2026 <- nypd |>

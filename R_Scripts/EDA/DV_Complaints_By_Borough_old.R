@@ -6,6 +6,9 @@ library(dplyr)
 library(tidyr)
 library(ggplot2)
 
+# Load the data only if it is not already in memory
+if (!exists("nypd")) source("R_Scripts/DV_Data_Loading.R")
+
 
 dv_blue   <- "#2E75B6"
 dv_orange <- "#E8792F"

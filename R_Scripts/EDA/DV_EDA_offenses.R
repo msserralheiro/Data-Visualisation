@@ -72,6 +72,9 @@ top_offenses <- nypd |>
   slice_head(n = 15) |>
   mutate(ofns_desc = fct_reorder(ofns_desc, n))
 
+# Names of the 6 most frequent offense types (rows are already sorted by n), used in section 4
+top6_off <- as.character(top_offenses$ofns_desc[1:6])
+
 plot_top_offenses <- ggplot(top_offenses, aes(x = n, y = ofns_desc,
                                               fill = n == max(n))) +
   geom_col() +
@@ -109,7 +112,7 @@ plot_severity_time <- ggplot(severity_time, aes(x = report_year, y = n)) +
     title = "How complaint severity has changed over time",
     subtitle = "2026 excluded (partial year)",
     x = "Year", y = "Number of complaints",
-    caption = "Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2024 to June 2026)"
+    caption = "Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2020 to December 2025)"
   ) +
   theme_minimal(base_size = 12) +
   theme(strip.text = element_text(face = "bold"),

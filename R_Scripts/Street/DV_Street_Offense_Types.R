@@ -1,7 +1,7 @@
 # Data Visualization - Group Project
 # NYPD Complaint Data (2020-2026)
 # Which offense types make up Bronx street complaints, and which are more common than in the rest of NYC?
-#
+
 # Bars = share of Bronx street complaints (top 12 offense types).
 # Black mark = the same share in the rest of NYC (the comparison baseline).
 # Orange = at least 20% more common on Bronx streets than in the rest of NYC.
@@ -19,7 +19,7 @@ dv_dark   <- "#1B2A4A"
 full_names <- c("CRIMINAL MISCHIEF & RELATED OF" = "CRIMINAL MISCHIEF & RELATED OFFENSES")
 
 
-## 1. Share of street complaints by offense type, Bronx vs rest of NYC
+# 1. Share of street complaints by offense type, Bronx vs rest of NYC
 offense_share <- nyc_street |>
   count(area, ofns_desc) |>
   group_by(area) |>
@@ -45,12 +45,10 @@ top_offenses <- bronx_street |>
 
 top_offenses
 # The top 12 types are 87% of Bronx street complaints.
-# Robbery 5.1% vs 3.6% (1.4x), Grand Larceny of Motor Vehicle 8.0% vs 6.1% (1.3x),
-# Felony Assault 5.2% vs 4.2% (1.2x); Harassment 2 6.4% vs 8.5% (0.7x)
 sum(top_offenses$n) / nrow(bronx_street)
 
 
-## 2. Figure 
+# 2. Figure 
 p_offense_types <- ggplot(top_offenses, aes(y = offense)) +
   geom_col(aes(x = bronx, fill = higher), width = 0.7) +
   geom_errorbar(aes(xmin = rest, xmax = rest), colour = dv_dark,

@@ -1,7 +1,6 @@
-# Bronx street offenses - Street tab of the dashboard
+# Street tab of the dashboard
 # Which offenses happen on each Bronx block, and when?
-#
-# Design: Dashboard/Dashboard_Design.md
+
 # Data:   Dashboard/data/street_*.rds, made by R_Scripts/Street/DV_Street_Dashboard_Data.R
 # Run from the project root (open the .Rproj), as the other dashboard script.
 
@@ -15,26 +14,24 @@ library(ggplot2)
 library(dplyr)
 
 
-## Data, read once before the app (already counted: one row per block, offense and hour)
+# Data
 street_blocks <- readRDS("Dashboard/data/street_blocks.rds")
 street_counts <- readRDS("Dashboard/data/street_counts.rds")
 bronx_outline <- readRDS("Dashboard/data/bronx_outline.rds")
 bronx_mask    <- readRDS("Dashboard/data/bronx_mask.rds")
 
-offenses  <- street_counts |> count(offense, wt = n, sort = TRUE) |> pull(offense)  # most common first
+offenses  <- street_counts |> count(offense, wt = n, sort = TRUE) |> pull(offense)  
 precincts <- sort(unique(street_blocks$precinct))
 
 
-## Encodings shared by every view
 dv_blue   <- "#2E75B6"
 dv_orange <- "#E8792F"
 dv_grey   <- "#9AA3AB"
 
-DOT_RADIUS <- 4        # every block has the same size: only the colour shows the count
-MIN_BLOCK_COUNT <- 5   # a block is on the map only with at least 5 complaints (of the selected offense)
+DOT_RADIUS <- 4
+MIN_BLOCK_COUNT <- 5
 
 # Same classes for every offense and precinct, so a colour always means the same count.
-# Light yellow to burgundy, as the C3 offense map: most blocks are light, the worst stand out.
 pal <- colorBin(c("#ffeda0", "#feb24c", "#e31a1c", "#4a0013"),
                 domain = c(MIN_BLOCK_COUNT, max(street_blocks$total)),
                 bins = c(MIN_BLOCK_COUNT, 10, 25, 50, 100, 250, max(street_blocks$total)))
@@ -42,7 +39,7 @@ pal <- colorBin(c("#ffeda0", "#feb24c", "#e31a1c", "#4a0013"),
 caption <- "Data: NYPD Complaint Data, NYC Open Data (street complaints reported from January 2024 to June 2026)"
 
 
-## Page
+# Page
 ui <- fluidPage(
   titlePanel("Which offenses happen on each Bronx block, and when?"),
 
@@ -66,7 +63,7 @@ ui <- fluidPage(
 )
 
 
-## Logic
+# Logic
 server <- function(input, output) {
 
   # Complaints of the selected precinct (all offenses)
@@ -75,13 +72,14 @@ server <- function(input, output) {
     else filter(street_counts, precinct == input$precinct)
   })
 
-  # ... of the selected offense only
+  # of the selected offense only
   offense_counts <- reactive({
     if (input$offense == "All offenses") area_counts()
     else filter(area_counts(), offense == input$offense)
   })
 
-  # One row per block on the map: n = its count of the selected offense (at least 5)
+  # One row per block on the map
+  # n = its count of the selected offense (at least 5)
   map_blocks <- reactive({
     offense_counts() |>
       count(block, wt = n) |>
@@ -91,7 +89,7 @@ server <- function(input, output) {
   })
 
   output$map <- renderLeaflet({
-    req(nrow(map_blocks()) > 0)   # no block with this offense in this precinct: empty map
+    req(nrow(map_blocks()) > 0)
     leaflet(map_blocks()) |>
       addTiles(options = tileOptions(opacity = 0.45)) |>     # OpenStreetMap, faded so the dots stand out
       addPolygons(data = bronx_mask, stroke = FALSE,         # dims everything outside the Bronx
@@ -108,14 +106,11 @@ server <- function(input, output) {
                 max(map_blocks()$block_lon), max(map_blocks()$block_lat))
   })
 
-  # The clicked block, or NULL before the first click (the charts then show the whole area).
-  # A block that is no longer on the map (other offense or precinct) also gives NULL.
   clicked_block <- reactive({
     click <- input$map_marker_click
     if (is.null(click) || !click$id %in% map_blocks()$block) NULL else click$id
   })
 
-  # Rows read by the two charts: the clicked block, or the whole area
   shown_counts <- reactive({
     if (is.null(clicked_block())) area_counts()
     else filter(area_counts(), block == clicked_block())

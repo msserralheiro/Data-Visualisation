@@ -14,3 +14,6 @@ Data/*
 
 # Leftover plotly/crosstalk files from testing the lab demo (not used by any figure)
 /lib/
+
+# Word/Office lock files
+~$*

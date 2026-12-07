@@ -40,7 +40,6 @@ p1 <- ggplot(place_year_plot, aes(x = report_year, y = n, color = prem_typ_desc)
        caption = "Data: NYPD Complaint Data, NYC Open Data\n(complaints reported from January 2020 to December 2025)") +
   scale_x_continuous(breaks = 2020:2025) + 
   scale_y_continuous(labels = scales::label_comma()) +
-<<<<<<< HEAD
   theme_minimal(base_size = 14) +
   theme(axis.text = element_text(size = 15),     # bigger axes and legend so they stay readable in print
         axis.title = element_text(size = 16),
@@ -51,16 +50,6 @@ p1 <- ggplot(place_year_plot, aes(x = report_year, y = n, color = prem_typ_desc)
 p1
 ggsave("Figures/EDA/Subway/Top6Places_Streets_Subway.png", 
        plot = p1, width = 9, height = 5.5, dpi = 300)
-=======
-  theme_minimal(base_size = 12) +
-  guides(color = guide_legend(ncol = 2)) +
-  theme(plot.caption = element_text(hjust = 0), 
-        plot.title = element_text(face = "bold"),
-        legend.position = "bottom")
-p1
-ggsave("Figures/EDA/Top6Places_Streets_Subway.png", 
-       plot = p1, width = 5, height = 4, dpi = 300)  # sized for half a page width
->>>>>>> 6620827 (oioioi)
 
 
 ## EDA ON NYC SUBWAY OCCURRENCES PER MONTH OF OCCURRENCE
@@ -97,13 +86,8 @@ p2 <- ggplot(subway_month, aes(factor(report_year), factor(month), fill = n)) +
         plot.title = element_text(face = "bold"))
 p2
 
-<<<<<<< HEAD
 ggsave("Figures/EDA/Subway/HeatMap_Subway_Complaints.png", 
        plot = p2, width = 9, height = 5.5, dpi = 300)
-=======
-ggsave("Figures/EDA/HeatMap_Subway_Complaints.png", 
-       plot = p2, width = 5, height = 3.6, dpi = 300)  # sized for half a page width
->>>>>>> 6620827 (oioioi)
 
 
 ## EDA ON NYC SUBWAY OCCURENCES PER WEEKDAY AND HOUR
@@ -133,7 +117,6 @@ p3 <- subway_data |> count(wday, hour) |>
   scale_fill_gradient(low = "#9ecae1", high = "#08306b") +
   labs(title = "1 in 5 complaints occurs Tuesday to Friday,\n14:00–17:59",
        subtitle = "Subway complaints by weekday and hour of occurrence",
-<<<<<<< HEAD
        x = "Hour of the day", y = NULL, fill = "Number of Complaints",
        caption = "Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2024 to June 2026)") +
   theme_minimal(base_size = 14) + 
@@ -142,23 +125,12 @@ p3 <- subway_data |> count(wday, hour) |>
         legend.text = element_text(size = 15),
         legend.title = element_text(size = 16),
         panel.grid = element_blank(), 
-=======
-       x = "Hour of the day", y = NULL, fill = "Number of\ncomplaints",
-       caption = "Data: NYPD Complaint Data, NYC Open Data\n(complaints reported from January 2024 to June 2026)") +
-  theme_minimal(base_size = 12) + 
-  theme(panel.grid = element_blank(), 
->>>>>>> 6620827 (oioioi)
         plot.caption = element_text(hjust = 0), 
         plot.title = element_text(face = "bold"))
 p3
 
-<<<<<<< HEAD
 ggsave("Figures/EDA/Subway/HeatMap_Subway_Complaints_hour_wday.png", 
        plot = p3, width = 9, height = 5.5, dpi = 300)
-=======
-ggsave("Figures/EDA/HeatMap_Subway_Complaints_hour_wday.png", 
-       plot = p3, width = 5, height = 3.6, dpi = 300)  # sized for half a page width
->>>>>>> 6620827 (oioioi)
 
 ## Question: "At what hours are subway complaints concentrated?"
 p3_hour <- subway_data |> count(hour) |>
@@ -170,7 +142,6 @@ p3_hour <- subway_data |> count(hour) |>
   labs(title = "Subway complaints peak in the afternoon, 14h-17h",
        subtitle = "Subway complaints by hour of occurrence",
        x = "Hour of the day", y = "Number of complaints",
-<<<<<<< HEAD
        caption = "Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2024 to June 2026)") +
   theme_minimal(base_size = 14) +
   theme(axis.text = element_text(size = 15),     # bigger axes and legend so they stay readable in print
@@ -183,16 +154,6 @@ p3_hour <- subway_data |> count(hour) |>
 p3_hour
 ggsave("Figures/EDA/Subway/Subway_Complaints_hour.png", 
        plot = p3_hour, width = 9, height = 5.5, dpi = 300)
-=======
-       caption = "Data: NYPD Complaint Data, NYC Open Data\n(complaints reported from January 2024 to June 2026)") +
-  theme_minimal(base_size = 12) +
-  theme(plot.caption = element_text(hjust = 0),
-        panel.grid.minor.x = element_blank(),
-        plot.title = element_text(face = "bold"))
-p3_hour
-ggsave("Figures/EDA/Subway_Complaints_hour.png", 
-       plot = p3_hour, width = 5, height = 3.6, dpi = 300)  # sized for half a page width
->>>>>>> 6620827 (oioioi)
 
 p3_hour_percentage <- subway_data |> 
   count(hour) |> mutate(share = n / sum(n)) |>

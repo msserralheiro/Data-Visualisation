@@ -15,10 +15,10 @@ library(dplyr)
 
 
 # Data
-street_blocks <- readRDS("Dashboard/data/street_blocks.rds")
-street_counts <- readRDS("Dashboard/data/street_counts.rds")
-bronx_outline <- readRDS("Dashboard/data/bronx_outline.rds")
-bronx_mask    <- readRDS("Dashboard/data/bronx_mask.rds")
+street_blocks <- readRDS("data/street_blocks.rds")
+street_counts <- readRDS("data/street_counts.rds")
+bronx_outline <- readRDS("data/bronx_outline.rds")
+bronx_mask    <- readRDS("data/bronx_mask.rds")
 
 offenses  <- street_counts |> count(offense, wt = n, sort = TRUE) |> pull(offense)  
 precincts <- sort(unique(street_blocks$precinct))

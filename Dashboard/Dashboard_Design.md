@@ -6,8 +6,6 @@ the views, the controls and what each control changes.
 
 **Map.** One circle per ~100 m street block (complaints on `STREET`, reported 
 Jan 2024 - Jun 2026, blocks with at least 5 complaints).
-All dots have the same size; only the colour shows the number of complaints on 
-the block (light yellow to burgundy, darker = more; classes from 5 complaints up).
 Basemap: OpenStreetMap (addTiles), faded, with the Bronx outlined and everything 
 outside it dimmed.
 
@@ -43,5 +41,4 @@ No year filter, unless we want the dashboard to answer the PPA feedback on wheth
 
 ## Place in the dashboard
 
-One app, one tab per strand: Streets, Subway, Victims (Piotr's victim-age app becomes a tab).
-To check first: that tabs fit the layout taught in Lab 10.
+One app, one tab per strand: Streets, Subway, Victims.

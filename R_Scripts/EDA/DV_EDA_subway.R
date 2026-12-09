@@ -51,6 +51,70 @@ p1
 ggsave("Figures/EDA/Subway/Top6Places_Streets_Subway.png", 
        plot = p1, width = 9, height = 5.5, dpi = 300)
 
+## Top places per borough, per 1,000 residents (2020-2025)
+pop_2020 <- data.frame(
+  boro_nm = c("BRONX", "BROOKLYN", "MANHATTAN", "QUEENS", "STATEN ISLAND"),
+  pop = c(1472654, 2736074, 1694251, 2405464, 495747)) # 2020 US Census
+
+place_boro_year <- nypd |>
+  filter(prem_typ_desc %in% top_places$prem_typ_desc,
+         !is.na(boro_nm), report_year < 2026) |> # 2026 excluded (data ends in June)
+  count(boro_nm, report_year, prem_typ_desc) |>
+  left_join(pop_2020, by = "boro_nm") |>
+  mutate(per_1000 = n / pop * 1000,
+         prem_typ_desc = factor(prem_typ_desc, levels = legend_order))
+
+p_boro <- ggplot(place_boro_year, aes(report_year, per_1000, colour = prem_typ_desc)) +
+  geom_line() +
+  geom_line(data = filter(place_boro_year, prem_typ_desc %in% c("STREET", "TRANSIT - NYC SUBWAY")),
+            linewidth = 1.5) +
+  facet_wrap(~boro_nm, nrow = 1) +
+  scale_x_continuous(breaks = c(2020, 2025)) +
+  labs(title = "The Bronx has the most street complaints per resident",
+       subtitle = "Complaints per 1,000 residents, top 6 types of place",
+       x = "Year reported", y = "Complaints per 1,000 residents", colour = "Places",
+       caption = "Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2020 to December 2025); population: 2020 US Census") +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"),
+        plot.caption = element_text(hjust = 0),
+        legend.position = "bottom")
+p_boro
+
+## Street and subway complaints per 1,000 residents, by borough (2020-2025)
+pop_2020 <- data.frame(
+  boro_nm = c("BRONX", "BROOKLYN", "MANHATTAN", "QUEENS", "STATEN ISLAND"),
+  pop = c(1472654, 2736074, 1694251, 2405464, 495747)) # 2020 US Census
+
+street_subway_boro <- nypd |>
+  filter(prem_typ_desc %in% c("STREET", "TRANSIT - NYC SUBWAY"),
+         !is.na(boro_nm), report_year < 2026) |> # 2026 excluded (data ends in June)
+  count(boro_nm, report_year, prem_typ_desc) |>
+  left_join(pop_2020, by = "boro_nm") |>
+  mutate(per_1000 = n / pop * 1000,
+         place = if_else(prem_typ_desc == "STREET", "Street", "Subway"),
+         borough = tools::toTitleCase(tolower(boro_nm)))
+
+p_street_subway <- ggplot(street_subway_boro, aes(report_year, per_1000, group = borough)) +
+  geom_line(colour = "grey70") +
+  geom_line(data = filter(street_subway_boro, boro_nm == "BRONX"),
+            colour = "#E8792F", linewidth = 1.5) +   # Bronx highlighted
+  geom_text(data = filter(street_subway_boro, report_year == 2025),
+            aes(label = borough), hjust = -0.1, size = 3) +  # borough name at the end of each line
+  facet_wrap(~place, scales = "free_y") +   # street counts are much larger than subway counts
+  scale_x_continuous(breaks = 2020:2025, expand = expansion(mult = c(0.02, 0.25))) +
+  labs(title = "Street and subway complaints per resident, by borough",
+       subtitle = "Complaints per 1,000 residents; the Bronx in orange",
+       x = "Year reported", y = "Complaints per 1,000 residents",
+       caption = "Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2020 to December 2025); population: 2020 US Census") +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"),
+        plot.caption = element_text(hjust = 0),
+        strip.text = element_text(face = "bold"),
+        panel.grid.minor = element_blank())
+p_street_subway
+
+ggsave("Figures/EDA/Subway/Street_Subway_per_1000_by_Borough.png",
+       plot = p_street_subway, width = 10, height = 6, dpi = 300)
 
 ## EDA ON NYC SUBWAY OCCURRENCES PER MONTH OF OCCURRENCE
 # Table with offenses occurred in the subway per month per year 

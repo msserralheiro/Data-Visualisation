@@ -113,7 +113,8 @@ bronx_top2 <- subway_data |>
          station_name %in% c("3 AVENUE-149 STREET", "HUNTS POINT AVENUE")) |>
   mutate(window = hour %in% 14:15, # TRUE between 14:00 and 15:59
          month  = as.integer(format(occurred_on, "%m")),
-         summer = month %in% 7:8)  # TRUE in July and August (school holidays)
+         summer = month %in% 7:8,  # TRUE in July and August (school holidays)
+         weekend = wday %in% c("Sat", "Sun"))
 
 # Test 1: share of suspects and victims under 18, in the 14:00-15:59 window vs the rest of the day
 bronx_top2 |>
@@ -123,9 +124,14 @@ bronx_top2 |>
             vic_under18  = mean(vic_age_group %in% "<18"),
             .groups = "drop")
 
-# Test 2: share of complaints in the 14:00-15:59 window, school months vs July and August
+# Test 2.1: share of complaints in the 14:00-15:59 window, school months vs July and August
 bronx_top2 |>
   group_by(station_name, summer) |>
+  summarise(n = n(), share_window = mean(window),.groups = "drop")
+
+# Test 2.2: share of complaints in the 14:00-15:59 window, school weekdays vs weekend
+bronx_top2 |>
+  group_by(station_name, weekend) |>
   summarise(n = n(), share_window = mean(window),.groups = "drop")
 
 # Test 3: top 5 offense types in the 14:00-15:59 window vs the rest of the day
@@ -136,6 +142,11 @@ bronx_top2 |>
   slice_max(share, n = 5) |>
   arrange(station_name, window, desc(share)) |>
   print(n = Inf)
+
+# Test 4: Detailed description of the main offense type, 14:00-15:59 only
+bronx_top2 |>
+  filter(window, ofns_desc == "OTHER OFFENSES RELATED TO THEFT") |>
+  count(station_name, pd_desc, sort = TRUE)
 
 ## Figure: offense types at the two Bronx stations, 14:00-15:59 vs rest of the day
 library(forcats)
@@ -175,4 +186,5 @@ p_offense
 
 ggsave("Figures/EDA/Subway/Bronx_Top2_Stations_Offenses_Window.png",
        plot = p_offense, width = 10, height = 6, dpi = 300)
+
 

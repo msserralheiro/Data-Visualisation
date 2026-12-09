@@ -1,6 +1,6 @@
 # Street tab of the dashboard
 # Which offenses happen on each Bronx block, and when?
-# Copy of DV_Street_Map_App.R that also marks the 5 Bronx subway stations with the most complaints
+# Copy of DV_Street_Map_App.R that also marks the 2 Bronx subway stations with the most complaints (H1.3)
 # Extra data: Dashboard/data/subway_stations.rds, made by R_Scripts/Subway/DV_Subway_Dashboard_Data.R
 
 # Data:   Dashboard/data/street_*.rds, made by R_Scripts/Street/DV_Street_Dashboard_Data.R
@@ -38,7 +38,7 @@ pal <- colorBin(c("#ffeda0", "#feb24c", "#e31a1c", "#4a0013"),
                 domain = c(MIN_BLOCK_COUNT, max(street_blocks$total)),
                 bins = c(MIN_BLOCK_COUNT, 10, 25, 50, 100, 250, max(street_blocks$total)))
 
-# The 5 Bronx subway stations with the most complaints (location, complaints, % between 14:00 and 15:59)
+# The 2 Bronx subway stations with the most complaints (location, complaints, % between 14:00 and 15:59)
 subway_stations <- readRDS("data/subway_stations.rds")
 
 caption <- "Data: NYPD Complaint Data, NYC Open Data (street complaints reported from January 2024 to June 2026)"
@@ -51,7 +51,7 @@ ui <- fluidPage(
     sidebarPanel(
       selectInput("offense", "Offense", c("All offenses", offenses)),
       selectInput("precinct", "Precinct", c("All precincts", precincts)),
-      checkboxInput("stations", "Show the 5 Bronx subway stations with the most complaints", TRUE),
+      checkboxInput("stations", "Show the 2 Bronx subway stations with the most complaints", TRUE),
       helpText("Click a block on the map to see its offenses and hours.",
                "Before the first click, the charts show the whole Bronx (or the selected precinct).",
                "Blocks of about 100 m with at least 5 street complaints.")),
@@ -99,7 +99,7 @@ server <- function(input, output) {
                        fillColor = ~pal(n), fillOpacity = 0.9,
                        label = ~paste0(name, ": ", n, " complaints (precinct ", precinct, ")")) |>
       addLegend(pal = pal, values = ~n, title = "Complaints<br>per block") |>
-      addLegend(colors = dv_blue, labels = "Top 5 subway stations", opacity = 1,
+      addLegend(colors = dv_blue, labels = "Top 2 subway stations", opacity = 1,
                 position = "bottomright") |>
       fitBounds(min(map_blocks()$block_lon), min(map_blocks()$block_lat),   # zoom to the blocks shown
                 max(map_blocks()$block_lon), max(map_blocks()$block_lat))

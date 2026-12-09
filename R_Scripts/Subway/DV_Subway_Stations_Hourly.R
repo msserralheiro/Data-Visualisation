@@ -186,5 +186,3 @@ p_offense
 
 ggsave("Figures/EDA/Subway/Bronx_Top2_Stations_Offenses_Window.png",
        plot = p_offense, width = 10, height = 6, dpi = 300)
-
-

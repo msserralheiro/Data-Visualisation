@@ -41,4 +41,11 @@ No year filter, unless we want the dashboard to answer the PPA feedback on wheth
 
 ## Place in the dashboard
 
-One app, one tab per strand: Streets, Subway, Victims.
+One app, `Dashboard/app.R`, run from the project root with `shiny::runApp("Dashboard")`.
+Tabs: Why the Bronx, Streets, Subway, Victims.
+
+- `app.R`: the `navbarPage` and one `server()` that calls every tab.
+- `common.R`: libraries, colours, caption, `theme_dv`, the Bronx outline and mask.
+- `tab_*.R`: one file per tab, with a `*_ui()` and a `*_server()` function.
+- Every input and output id starts with its tab (`street_`, `subway_`, `victim_`, `intro_`).
+- Paths inside the app are relative to `Dashboard/` (`data/...`); the app reads only the small `.rds` files.

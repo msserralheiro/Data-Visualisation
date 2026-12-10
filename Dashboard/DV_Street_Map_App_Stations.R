@@ -22,7 +22,6 @@ street_counts <- readRDS("data/street_counts.rds")
 bronx_outline <- readRDS("data/bronx_outline.rds")
 bronx_mask    <- readRDS("data/bronx_mask.rds")
 
-offenses  <- street_counts |> count(offense, wt = n, sort = TRUE) |> pull(offense)  
 precincts <- sort(unique(street_blocks$precinct))
 
 
@@ -32,6 +31,17 @@ dv_grey   <- "#9AA3AB"
 
 DOT_RADIUS <- 4
 MIN_BLOCK_COUNT <- 5
+
+# Offenses that put at least one dot on the map: a block needs at least 5 complaints
+# of the offense to be drawn, so offenses below that on every block are left out of the menu
+offense_blocks <- street_counts |>
+  count(precinct, offense, block, wt = n) |>
+  filter(n >= MIN_BLOCK_COUNT)
+
+offenses_with_dots <- function(blocks) {
+  blocks |> count(offense, wt = n, sort = TRUE) |> pull(offense)
+}
+offenses <- offenses_with_dots(offense_blocks)   # 26 of the 48 street offenses
 
 # Same classes for every offense and precinct, so a colour always means the same count.
 pal <- colorBin(c("#ffeda0", "#feb24c", "#e31a1c", "#4a0013"),
@@ -63,7 +73,16 @@ ui <- fluidPage(
       helpText(caption))))
 
 # Logic
-server <- function(input, output) {
+server <- function(input, output, session) {
+
+  # Menu of offenses for the selected precinct (only those with at least one dot there)
+  observeEvent(input$precinct, {
+    blocks <- if (input$precinct == "All precincts") offense_blocks
+              else filter(offense_blocks, precinct == input$precinct)
+    choices <- c("All offenses", offenses_with_dots(blocks))
+    selected <- if (input$offense %in% choices) input$offense else "All offenses"
+    updateSelectInput(session, "offense", choices = choices, selected = selected)
+  }, ignoreInit = TRUE)
 
   # Complaints of the selected precinct (all offenses)
   area_counts <- reactive({

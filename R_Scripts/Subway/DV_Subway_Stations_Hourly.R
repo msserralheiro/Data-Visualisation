@@ -3,8 +3,7 @@
 # Subway analysis: hourly profile of the busiest stations (interactive)
 #
 # Clicking a station (bar or line) highlights its hourly profile and compares it
-# with the hourly profile of all subway complaints
-# The analysis of the afternoon peak (H1.1, H1.3) is in DV_Subway_Bronx_Peak_Analysis.R
+# with the hourly profile of all subway complaints.
 
 source("R_Scripts/DV_Subway_Data.R")
 

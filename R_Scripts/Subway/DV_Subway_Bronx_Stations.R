@@ -196,3 +196,12 @@ bronx_street |>
   group_by(area) |>
   summarise(complaints = n(),
             share_window = mean(hour %in% 14:15, na.rm = TRUE)) # share between 14:00 and 15:59
+
+# Who is the victim? Person (M/F) vs State of NY or organization (E/D), and share of fare evasion
+bronx_top2 |>
+  group_by(station_name, window) |>
+  summarise(n = n(),
+            victim_person    = mean(vic_sex %in% c("M", "F")),
+            victim_state_org = mean(vic_sex %in% c("D", "E")),
+            fare_evasion     = mean(grepl("THEFT OF SERVICES", pd_desc)),
+            .groups = "drop")

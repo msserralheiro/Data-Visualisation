@@ -5,10 +5,10 @@
 
 
 # Data
-street_blocks   <- readRDS("data/street_blocks.rds")
-street_counts   <- readRDS("data/street_counts.rds")
-subway_stations <- readRDS("data/subway_stations.rds")   # the 2 Bronx subway stations with the most complaints
-street_precinct_map <- readRDS("data/bronx_precinct_map.rds")   # the 12 Bronx precincts (sf), made by
+street_blocks   <- read_data("street_blocks.rds")
+street_counts   <- read_data("street_counts.rds")
+subway_stations <- read_data("subway_stations.rds")   # the 2 Bronx subway stations with the most complaints
+street_precinct_map <- read_data("bronx_precinct_map.rds")   # the 12 Bronx precincts (sf), made by
                                                                  # R_Scripts/Victims/DV_Victim_Dashboard_Data.R
 precinct_bbox <- sf::st_bbox(street_precinct_map)
 
@@ -39,43 +39,38 @@ pal <- colorBin(c("#ffeda0", "#feb24c", "#e31a1c", "#4a0013"),
 
 # Page
 streets_ui <- function() {
-  # Same widths as a sidebarLayout (4 + 8 columns), so the offense chart can sit
-  # under the grey control panel instead of inside it
-  fluidRow(
-    column(4,
-      wellPanel(
-        selectInput("street_offense", "Offense", c("All offenses", offenses)),
-        checkboxInput("street_stations", "Show the 2 Bronx subway stations with the most complaints", TRUE),
-        helpText("Click a block on the map to see its offenses and hours.",
-                 "Click a bar of the offense chart to show that offense on the map (click it again for all offenses).",
-                 "Before the first click, the charts show the whole Bronx (or the selected precinct).",
-                 "Blocks of about 100 m with at least 5 street complaints."),
-        strong("Precinct"),
-        leafletOutput("street_precinct_map", height = 260),
-        helpText("Click a precinct to show only its blocks; click it again for the whole Bronx.")
-      ),
-      plotlyOutput("street_offense_chart", height = 360),
-      helpText("Only complaints recorded on the street (not in homes, shops or the subway).")
+  layout_sidebar(
+    sidebar = sidebar(
+      width = 340,
+      selectInput("street_offense", "Offense", c("All offenses", offenses)),
+      checkboxInput("street_stations", "Show the 2 Bronx subway stations with the most complaints", TRUE),
+      strong("Precinct"),
+      leafletOutput("street_precinct_map", height = 260),
+      helpText("Click a precinct to show only its blocks; click it again for the whole Bronx."),
+      helpText("Click a block on the map to see its offenses and hours.",
+               "Click a bar of the offense chart to show that offense on the map (click it again for all offenses).",
+               "Before the first click, the charts show the whole Bronx (or the selected precinct).",
+               "Blocks of about 100 m with at least 5 street complaints.",
+               "Only complaints recorded on the street (not in homes, shops or the subway).")
     ),
-    column(8,
-      h3("Which street offenses happen on each Bronx block, and when?"),
-      leafletOutput("street_map", height = 480),
-      h4(textOutput("street_place")),
-      # taller so its bottom lines up with the offense chart on the left
-      # (measured at a ~1230 px wide window; the left panel is taller on narrower screens)
-      plotOutput("street_hour_chart", height = 438),
-      helpText(caption)
-    )
+    h5(textOutput("street_place")),
+    layout_columns(
+      col_widths = c(8, 4),
+      dv_card("Which street offenses happen on each Bronx block?",
+              leafletOutput("street_map"), height = 520),
+      dv_card("Top offense types on the street (click a bar)",
+              plotlyOutput("street_offense_chart"), height = 520)
+    ),
+    dv_card("Street complaints by hour of the day",
+            plotOutput("street_hour_chart"), height = 400),
+    helpText(caption)
   )
 }
 
 
 # Logic
-streets_server <- function(input, output, session) {
-
-  # Menu of offenses for the selected precinct (only those with at least one dot there)
-  # Selected precinct, set by clicking the precinct map
-  street_precinct <- reactiveVal("All precincts")
+# street_precinct: the selected precinct, made in app.R so that the Overview tab can set it too
+streets_server <- function(input, output, session, street_precinct) {
 
   output$street_precinct_map <- renderLeaflet({
     leaflet(street_precinct_map, options = leafletOptions(zoomControl = FALSE)) |>
@@ -244,8 +239,7 @@ streets_server <- function(input, output, session) {
       scale_fill_manual(values = c(`TRUE` = dv_orange, `FALSE` = dv_grey), guide = "none") +
       scale_x_continuous(expand = expansion(mult = c(0, 0.3)), n.breaks = 3,
                          labels = scales::label_comma()) +
-      labs(title = "Top offenses (click a bar)",
-           x = "Street complaints", y = NULL) +
+      labs(x = "Street complaints", y = NULL) +
       theme_dv +
       theme(panel.grid.major.y = element_blank())
     ggplotly(p, tooltip = "text", source = "street_bars") |>

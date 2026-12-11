@@ -4,10 +4,10 @@
 
 
 # Data
-subway_wday_hour      <- readRDS("data/subway_wday_hour.rds")
-subway_top5           <- readRDS("data/subway_top5.rds")
-subway_station_hour   <- readRDS("data/subway_station_hour.rds")
-subway_hour           <- readRDS("data/subway_hour.rds")
+subway_wday_hour      <- read_data("subway_wday_hour.rds")
+subway_top5           <- read_data("subway_top5.rds")
+subway_station_hour   <- read_data("subway_station_hour.rds")
+subway_hour           <- read_data("subway_hour.rds")
 
 # Boroughs, most subway complaints first (the Bronx is selected by default),
 # plus "All boroughs" (the whole city)
@@ -26,38 +26,37 @@ ALL_STATIONS <- "All 5 stations"
 share_max <- max(subway_station_hour$share, subway_hour$share)
 
 # The ridership figure is shown as an image: a copy of
-# Figures/EDA/Subway/Bronx_Top2_Complaints_vs_Ridership.png in Dashboard/www/
+# Figures/EDA/Subway/Bronx_Top2_Complaints_vs_Ridership.png in Dashboard/www/ (served as img/, see common.R)
 # (made by R_Scripts/Subway/DV_Subway_Bronx_Stations.R; its MTA data is not in the app)
 
 
 # Page
 subway_ui <- function() {
-  # Same widths as a sidebarLayout (4 + 8 columns), so the bar chart can sit
-  # under the grey control panel instead of inside it
-  fluidRow(
-    column(4,
-      wellPanel(
-        selectInput("subway_borough", "Borough", boroughs, selected = "BRONX"),
-        selectInput("subway_station", "Station", choices = NULL),
-        helpText("Choose a borough to see when its subway complaints happen.",
-                 "Choose one of its 5 stations with the most complaints, or click its bar,",
-                 "to compare the station's hours with all subway complaints.",
-                 "\"All 5 stations\" shows every station's line at once; hover a line to see its station.",
-                 "\"All boroughs\" shows the whole city and its 5 stations with the most complaints.")
-      ),
-      plotlyOutput("subway_top5_chart", height = 380)
+  layout_sidebar(
+    sidebar = sidebar(
+      width = 340,
+      selectInput("subway_borough", "Borough", boroughs, selected = "BRONX"),
+      selectInput("subway_station", "Station", choices = NULL),
+      helpText("Choose a borough to see when its subway complaints happen.",
+               "Choose one of its 5 stations with the most complaints, or click its bar,",
+               "to compare the station's hours with all subway complaints.",
+               "\"All 5 stations\" shows every station's line at once; hover a line to see its station.",
+               "\"All boroughs\" shows the whole city and its 5 stations with the most complaints.")
     ),
-    column(8,
-      h3("When do subway complaints happen, and at which stations?"),
-      plotlyOutput("subway_heatmap", height = 270),
-      plotlyOutput("subway_station_chart", height = 360),
-      helpText(caption),
-      hr(),
-      h4("Does ridership explain the afternoon peak at the 2 Bronx stations with the most complaints?"),
-      tags$img(src = "Bronx_Top2_Complaints_vs_Ridership.png",
-               style = "width: 100%; max-width: 760px;",
-               alt = "Share of complaints and of entries by hour at 3 Av-149 St and Hunts Point Av")
-    )
+    layout_columns(
+      col_widths = c(5, 7),
+      dv_card("Top 5 stations (click a bar)",
+              plotlyOutput("subway_top5_chart"), height = 400),
+      dv_card("Subway complaints by weekday and hour of occurrence",
+              plotlyOutput("subway_heatmap"), height = 400)
+    ),
+    dv_card("Hourly share of complaints at the top 5 stations",
+            plotlyOutput("subway_station_chart"), height = 420),
+    dv_card("Does ridership explain the afternoon peak at the 2 Bronx stations with the most complaints?",
+            tags$img(src = "img/Bronx_Top2_Complaints_vs_Ridership.png",
+                     style = "width: 100%; max-width: 900px; margin: auto; display: block;",
+                     alt = "Share of complaints and of entries by hour at 3 Av-149 St and Hunts Point Av")),
+    helpText(caption)
   )
 }
 
@@ -110,7 +109,7 @@ subway_server <- function(input, output, session) {
       scale_y_discrete(limits = rev) +
       scale_x_continuous(breaks = 0:23, expand = c(0, 0)) +
       scale_fill_gradient(low = "#9ecae1", high = "#08306b") +
-      labs(title = paste0("Subway complaints by weekday and hour of occurrence, ", borough_name()),
+      labs(title = tools::toTitleCase(borough_name()),   # the card header says what the chart shows
            x = "Hour of the day", y = NULL, fill = "Complaints") +
       theme_dv +
       theme(panel.grid = element_blank())
@@ -134,7 +133,7 @@ subway_server <- function(input, output, session) {
       # same x axis for every borough
       scale_x_continuous(n.breaks = 3, labels = scales::label_comma(),
                          limits = c(0, max(subway_top5$n))) +
-      labs(title = "Top 5 stations", x = "Subway complaints", y = NULL) +
+      labs(x = "Subway complaints", y = NULL) +
       theme_dv +
       theme(panel.grid.major.y = element_blank())
     ggplotly(p, tooltip = "text", source = "subway_bars") |>

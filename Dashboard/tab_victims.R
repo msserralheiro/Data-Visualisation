@@ -6,9 +6,9 @@
 
 
 # Data
-victim_hourly      <- readRDS("data/victim_hourly.rds")
-victim_age_quality <- readRDS("data/victim_age_quality.rds")
-precinct_map       <- readRDS("data/bronx_precinct_map.rds")   # the 12 Bronx precincts (sf)
+victim_hourly      <- read_data("victim_hourly.rds")
+victim_age_quality <- read_data("victim_age_quality.rds")
+precinct_map       <- read_data("bronx_precinct_map.rds")   # the 12 Bronx precincts (sf)
 
 # Complaints of the 8 offenses in each precinct, for the map labels
 precinct_totals <- victim_age_quality |>
@@ -75,8 +75,9 @@ window_label <- function(start) {
 
 # Page
 victims_ui <- function() {
-  sidebarLayout(
-    sidebarPanel(
+  layout_sidebar(
+    sidebar = sidebar(
+      width = 340,
       selectInput("victim_precinct", "Precinct", victim_precincts),
       leafletOutput("victim_precinct_map", height = 260),
       helpText("Darker precincts have a bigger share of the Bronx complaints for the offense,",
@@ -94,13 +95,12 @@ victims_ui <- function() {
                       "too few for a reliable share.")),
       tableOutput("victim_quality")
     ),
-    mainPanel(
-      h3("In the Bronx, at what hours do complaints happen, by victim age group?"),
-      plotlyOutput("victim_heatmap", height = 420),
-      textOutput("victim_warning"),
-      plotlyOutput("victim_profile", height = 380),
-      helpText(caption)
-    )
+    dv_card("In the Bronx, at what hours do complaints happen, by victim age group? (click a cell)",
+            plotlyOutput("victim_heatmap"), height = 480),
+    textOutput("victim_warning"),
+    dv_card("Hour by hour: selected age group vs the other 4",
+            plotlyOutput("victim_profile"), height = 440),
+    helpText(caption)
   )
 }
 
@@ -235,7 +235,7 @@ victims_server <- function(input, output, session) {
       theme_dv
     ggplotly(p, tooltip = "text") |>
       config(displayModeBar = FALSE) |>
-      layout(legend = list(orientation = "h", x = 0, y = -0.2))
+      layout(legend = list(orientation = "h", x = 0, y = -0.25))
   })
 
   # Small-sample warning for the selected offense and age group

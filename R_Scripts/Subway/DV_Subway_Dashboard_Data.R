@@ -3,7 +3,7 @@
 # Data for the dashboard: Subway tab, the stations on the Streets map and the
 # borough comparison of the "Why the Bronx" tab
 #
-# Output: Dashboard/data/subway_*.rds and Dashboard/data/intro_borough.rds
+# Output: Dashboard/data/subway_*.rds, Dashboard/data/intro_borough.rds and intro_places.rds
 # Run once from the project root.
 
 source("R_Scripts/DV_Subway_Data.R")
@@ -92,6 +92,18 @@ street_subway_boro <- nypd |>
          borough = tools::toTitleCase(tolower(boro_nm)))
 
 
+## 6b. Why the Bronx tab: complaints per year for the 6 places with the most complaints (all NYC, 2020-2025)
+# (as Top6Places_Streets_Subway.png in R_Scripts/EDA/DV_EDA_subway.R)
+top6_places <- nypd |> count(prem_typ_desc, sort = TRUE) |> slice_head(n = 6) |> pull(prem_typ_desc)
+
+intro_places <- nypd |>
+  filter(prem_typ_desc %in% top6_places, report_year < 2026) |>   # 2026 excluded (data ends in June)
+  count(report_year, prem_typ_desc) |>
+  mutate(place = tools::toTitleCase(tolower(prem_typ_desc)))
+
+count(intro_places, place)  # 6 places x 6 years
+
+
 ## 7. Save for the dashboard
 saveRDS(subway_wday_hour,    "Dashboard/data/subway_wday_hour.rds")
 saveRDS(top5_stations,       "Dashboard/data/subway_top5.rds")
@@ -99,3 +111,4 @@ saveRDS(subway_station_hour, "Dashboard/data/subway_station_hour.rds")
 saveRDS(subway_hour,         "Dashboard/data/subway_hour.rds")
 saveRDS(offense_window,      "Dashboard/data/subway_offense_window.rds")
 saveRDS(street_subway_boro,  "Dashboard/data/intro_borough.rds")
+saveRDS(intro_places,        "Dashboard/data/intro_places.rds")

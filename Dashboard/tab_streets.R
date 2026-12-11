@@ -8,22 +8,28 @@
 street_blocks   <- readRDS("data/street_blocks.rds")
 street_counts   <- readRDS("data/street_counts.rds")
 subway_stations <- readRDS("data/subway_stations.rds")   # the 2 Bronx subway stations with the most complaints
+street_precinct_map <- readRDS("data/bronx_precinct_map.rds")   # the 12 Bronx precincts (sf), made by
+                                                                 # R_Scripts/Victims/DV_Victim_Dashboard_Data.R
+precinct_bbox <- sf::st_bbox(street_precinct_map)
 
-precincts <- sort(unique(street_blocks$precinct))
 
 DOT_RADIUS <- 4
 MIN_BLOCK_COUNT <- 5
 
-# Offenses that put at least one dot on the map: a block needs at least 5 complaints
-# of the offense to be drawn, so offenses below that on every block are left out of the menu
-offense_blocks <- street_counts |>
-  count(precinct, offense, block, wt = n) |>
-  filter(n >= MIN_BLOCK_COUNT)
-
-offenses_with_dots <- function(blocks) {
-  blocks |> count(offense, wt = n, sort = TRUE) |> pull(offense)
+# Offense menu: offenses ordered from most to least street complaints in the area,
+# keeping only those that put at least one dot on the map (a block needs at least
+# 5 complaints of the offense to be drawn)
+offenses_with_dots <- function(counts) {
+  with_dots <- counts |>
+    count(offense, block, wt = n) |>
+    filter(n >= MIN_BLOCK_COUNT) |>
+    distinct(offense)
+  counts |>
+    count(offense, wt = n, sort = TRUE) |>
+    filter(offense %in% with_dots$offense) |>
+    pull(offense)
 }
-offenses <- offenses_with_dots(offense_blocks)   # 26 of the 48 street offenses
+offenses <- offenses_with_dots(street_counts)   # 26 of the 48 street offenses
 
 # Same classes for every offense and precinct, so a colour always means the same count
 pal <- colorBin(c("#ffeda0", "#feb24c", "#e31a1c", "#4a0013"),
@@ -33,21 +39,31 @@ pal <- colorBin(c("#ffeda0", "#feb24c", "#e31a1c", "#4a0013"),
 
 # Page
 streets_ui <- function() {
-  sidebarLayout(
-    sidebarPanel(
-      selectInput("street_offense", "Offense", c("All offenses", offenses)),
-      selectInput("street_precinct", "Precinct", c("All precincts", precincts)),
-      checkboxInput("street_stations", "Show the 2 Bronx subway stations with the most complaints", TRUE),
-      helpText("Click a block on the map to see its offenses and hours.",
-               "Before the first click, the charts show the whole Bronx (or the selected precinct).",
-               "Blocks of about 100 m with at least 5 street complaints.")
+  # Same widths as a sidebarLayout (4 + 8 columns), so the offense chart can sit
+  # under the grey control panel instead of inside it
+  fluidRow(
+    column(4,
+      wellPanel(
+        selectInput("street_offense", "Offense", c("All offenses", offenses)),
+        checkboxInput("street_stations", "Show the 2 Bronx subway stations with the most complaints", TRUE),
+        helpText("Click a block on the map to see its offenses and hours.",
+                 "Click a bar of the offense chart to show that offense on the map (click it again for all offenses).",
+                 "Before the first click, the charts show the whole Bronx (or the selected precinct).",
+                 "Blocks of about 100 m with at least 5 street complaints."),
+        strong("Precinct"),
+        leafletOutput("street_precinct_map", height = 260),
+        helpText("Click a precinct to show only its blocks; click it again for the whole Bronx.")
+      ),
+      plotlyOutput("street_offense_chart", height = 360),
+      helpText("Only complaints recorded on the street (not in homes, shops or the subway).")
     ),
-    mainPanel(
+    column(8,
       h3("Which street offenses happen on each Bronx block, and when?"),
-      leafletOutput("street_map", height = 500),
+      leafletOutput("street_map", height = 480),
       h4(textOutput("street_place")),
-      plotOutput("street_offense_chart", height = 300),
-      plotOutput("street_hour_chart", height = 250),
+      # taller so its bottom lines up with the offense chart on the left
+      # (measured at a ~1230 px wide window; the left panel is taller on narrower screens)
+      plotOutput("street_hour_chart", height = 438),
       helpText(caption)
     )
   )
@@ -58,18 +74,70 @@ streets_ui <- function() {
 streets_server <- function(input, output, session) {
 
   # Menu of offenses for the selected precinct (only those with at least one dot there)
-  observeEvent(input$street_precinct, {
-    blocks <- if (input$street_precinct == "All precincts") offense_blocks
-              else filter(offense_blocks, precinct == input$street_precinct)
-    choices <- c("All offenses", offenses_with_dots(blocks))
+  # Selected precinct, set by clicking the precinct map
+  street_precinct <- reactiveVal("All precincts")
+
+  output$street_precinct_map <- renderLeaflet({
+    leaflet(street_precinct_map, options = leafletOptions(zoomControl = FALSE)) |>
+      addTiles(options = tileOptions(opacity = 0.45)) |>
+      addPolygons(layerId = ~precinct,                       # the id of the click
+                  color = dv_navy, weight = 1, fillColor = dv_grey, fillOpacity = 0.25,
+                  label = ~paste("Precinct", precinct),
+                  highlightOptions = highlightOptions(weight = 3, fillOpacity = 0.45)) |>
+      addLabelOnlyMarkers(data = suppressWarnings(sf::st_point_on_surface(street_precinct_map)),
+                          label = ~precinct,
+                          labelOptions = labelOptions(noHide = TRUE, textOnly = TRUE,
+                                                      direction = "center",
+                                                      style = list("font-weight" = "bold",
+                                                                   "font-size" = "10px"))) |>
+      fitBounds(precinct_bbox[["xmin"]], precinct_bbox[["ymin"]],   # zoom to the Bronx
+                precinct_bbox[["xmax"]], precinct_bbox[["ymax"]])
+  })
+
+  # Clicking a precinct selects it; clicking the selected one goes back to the whole Bronx
+  observeEvent(input$street_precinct_map_shape_click, {
+    id <- input$street_precinct_map_shape_click$id
+    street_precinct(if (startsWith(id, "selected_")) "All precincts" else id)
+  })
+
+  # The selected precinct in orange
+  observe({
+    req(input$street_precinct_map_zoom)
+    proxy <- leafletProxy("street_precinct_map") |> clearGroup("selected")
+    req(street_precinct() != "All precincts")
+    proxy |>
+      addPolygons(data = filter(street_precinct_map, precinct == street_precinct()),
+                  group = "selected", layerId = ~paste0("selected_", precinct),
+                  color = dv_orange, weight = 3, fillColor = dv_orange, fillOpacity = 0.45,
+                  label = ~paste0("Precinct ", precinct, " (selected): click again for the whole Bronx"))
+  })
+
+  # Complaints of the selected precinct (all offenses)
+  area_counts <- reactive({
+    if (street_precinct() == "All precincts") street_counts
+    else filter(street_counts, precinct == street_precinct())
+  })
+
+  menu_offenses <- reactive(offenses_with_dots(area_counts()))
+
+  observeEvent(street_precinct(), {
+    choices <- c("All offenses", menu_offenses())
     selected <- if (input$street_offense %in% choices) input$street_offense else "All offenses"
     updateSelectInput(session, "street_offense", choices = choices, selected = selected)
   }, ignoreInit = TRUE)
 
-  # Complaints of the selected precinct (all offenses)
-  area_counts <- reactive({
-    if (input$street_precinct == "All precincts") street_counts
-    else filter(street_counts, precinct == input$street_precinct)
+  # Clicking a bar of the offense chart selects that offense (key = offense);
+  # clicking the selected offense again goes back to all offenses
+  observeEvent(event_data("plotly_click", source = "street_bars"), {
+    off <- event_data("plotly_click", source = "street_bars")$key
+    if (off == input$street_offense) {
+      updateSelectInput(session, "street_offense", selected = "All offenses")
+    } else if (off %in% menu_offenses()) {
+      updateSelectInput(session, "street_offense", selected = off)
+    } else {
+      showNotification(paste0("No block here has 5 or more ", tolower(off),
+                              " complaints, so it has no dots on the map."), type = "warning")
+    }
   })
 
   # of the selected offense only
@@ -139,10 +207,10 @@ streets_server <- function(input, output, session) {
     where <- if (!is.null(clicked_block())) {
       b <- filter(street_blocks, block == clicked_block())
       paste0(b$name, " (precinct ", b$precinct, ")")
-    } else if (input$street_precinct == "All precincts") {
+    } else if (street_precinct() == "All precincts") {
       "All Bronx street blocks"
     } else {
-      paste("All street blocks of precinct", input$street_precinct)
+      paste("All street blocks of precinct", street_precinct())
     }
     total <- paste0(where, ": ", format(sum(shown_counts()$n), big.mark = ","), " street complaints")
     if (input$street_offense == "All offenses") return(total)
@@ -151,7 +219,7 @@ streets_server <- function(input, output, session) {
   })
 
   # Top offense types; the selected offense (or the top one) in orange
-  output$street_offense_chart <- renderPlot(res = 96, {
+  output$street_offense_chart <- renderPlotly({
     d <- shown_counts() |>
       count(offense, wt = n) |>
       mutate(rank = min_rank(desc(n)))
@@ -159,16 +227,31 @@ streets_server <- function(input, output, session) {
     d <- mutate(d, highlight = if (input$street_offense == "All offenses") n == max(n)
                                else offense == input$street_offense)
 
-    ggplot(d, aes(x = n, y = reorder(offense, n), fill = highlight)) +
-      geom_col() +
-      geom_text(aes(label = format(n, big.mark = ",")), hjust = -0.2, size = 3.5) +
+    # Short names, so the bars get more room in the narrow column (full name on hover)
+    short_names <- c("Vehicle and Traffic Laws"             = "Traffic laws",
+                     "Assault 3 & Related Offenses"         = "Assault 3",
+                     "Criminal Mischief & Related Offenses" = "Criminal mischief",
+                     "Grand Larceny of Motor Vehicle"       = "Car theft",
+                     "Harrassment 2"                        = "Harassment",
+                     "Miscellaneous Penal Law"              = "Misc. penal law",
+                     "Offenses Against Public Administration" = "Public administration")
+    d <- mutate(d, label = if_else(offense %in% names(short_names), short_names[offense], offense),
+                   label = sapply(label, function(x) paste(strwrap(x, width = 18), collapse = "<br>")))
+    p <- ggplot(d, aes(x = n, y = reorder(label, n), fill = highlight, key = offense,
+                       text = paste0(offense, ": ", format(n, big.mark = ","), " street complaints"))) +
+      geom_col(width = 0.6) +
+      geom_text(aes(x = n + max(n) * 0.2, label = format(n, big.mark = ",")), size = 3) +
       scale_fill_manual(values = c(`TRUE` = dv_orange, `FALSE` = dv_grey), guide = "none") +
-      scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
-      labs(title = "Top offense types on the street",
-           subtitle = "Only complaints recorded on the street (not in homes, shops or the subway)",
+      scale_x_continuous(expand = expansion(mult = c(0, 0.3)), n.breaks = 3,
+                         labels = scales::label_comma()) +
+      labs(title = "Top offenses (click a bar)",
            x = "Street complaints", y = NULL) +
       theme_dv +
       theme(panel.grid.major.y = element_blank())
+    ggplotly(p, tooltip = "text", source = "street_bars") |>
+      event_register("plotly_click") |>
+      config(displayModeBar = FALSE) |>
+      layout(showlegend = FALSE)
   })
 
   # Complaints by hour of the day, for the selected offense

@@ -230,7 +230,7 @@ offense5_day <- nypd |>
 
 print(offense5_day, n = Inf)
 
-# Step 5a - calculate the daytime percentage-point gap between age groups
+# Step 5.1 - calculate the daytime percentage-point gap between age groups
 
 offense5_day_gaps <- offense5_day |>
   select(ofns_desc, year, vic_age_group, pct_daytime) |>
@@ -245,10 +245,29 @@ offense5_day_gaps <- offense5_day |>
 
 print(offense5_day_gaps, n = Inf, width = Inf)
 
-# Step 5b - visualize daytime percentage-point gaps
-# across the five selected offenses and three periods
+# Step 5.2 - visualize daytime percentage-point gaps
+# (08:00-19:59) between victims aged 65+ and 25-44
+# across the 5 selected offenses for 2024, 2025
+# and January-June 2026 using occurrence dates
 
-########## ************************
+# Step 5.3 - create occurrence period labels
+# to set apart full years from the partial year 2026
+
+offense5_day_gaps_plot <- offense5_day_gaps |>
+  mutate(
+    period = factor(
+      year,
+      levels = c(2024, 2025, 2026),
+      labels = c("2024", "2025", "Jan-Jun 2026")
+    )
+  )
+
+# Step 5.4 - create a heatmap to compare daytime percentage-point
+# gaps between victims aged 65+ and 25-44 across the 5 selected
+# offenses for 2024, 2025 and January-June 2026,
+# based on occurrence dates
+
+### ******* viz code to add 
 
 # Step 6 - check missing and invalid victim ages across the
 # 5 offenses selected in Step 5
@@ -1600,4 +1619,140 @@ saveRDS(
 saveRDS(
   offense8_hourly_gaps,
   "Figures/Final_Project/bronx_hourly_gaps.rds"
+)
+
+#### SECTION IX - GEOGRAPHICAL COMPLAINT PATTERNS
+
+# Step 31 - prepare precinct data for geographical visualization
+
+# Step 31.1 - select complaints using the same inclusion criteria
+# as the hourly and four-hour window analyses
+
+offense8_precinct_base <- bronx_eda |>
+  filter(
+    ofns_desc %in% offense8_data_quality$ofns_desc,
+    vic_sex %in% c("M", "F"),
+    vic_age_group %in% c("<18", "18-24", "25-44", "45-64", "65+"),
+    hour %in% 0:23
+  ) |>
+  select(ofns_desc, vic_age_group, hour, addr_pct_cd)
+
+nrow(offense8_precinct_base)
+
+# Step 31.2 - retain complaints with valid Bronx precinct codes
+
+bronx_precinct_codes <- as.character(c(40:50, 52))
+
+offense8_precinct_valid <- offense8_precinct_base |>
+  filter(addr_pct_cd %in% bronx_precinct_codes)
+
+nrow(offense8_precinct_valid)
+
+# 32 complaints have non-Bronx precinct codes and are excluded
+# from the geographical analysis only.
+# These complaints are retained in the hourly and four-hour
+# time window analyses.
+
+# Step 31.3 - calculate complaint counts by Bronx precinct,
+# offense, victim age group and four-hour time window
+# using the same time window methodology as Step 18
+
+offense8_precinct_4hrwindows <- offense8_precinct_valid |>
+  count(addr_pct_cd, ofns_desc, vic_age_group, hour,
+        name = "complaint_count") |>
+  tidyr::crossing(window_start = 0:23) |>
+  filter(((hour - window_start) %% 24) < 4) |>
+  group_by(addr_pct_cd, ofns_desc, vic_age_group, window_start) |>
+  summarise(
+    complaint_count = sum(complaint_count),
+    .groups = "drop"
+  )
+
+# Step 31.4 - include zero-count combinations across all
+# 12 Bronx precincts, 8 offenses, 5 victim age groups
+# and 24 four-hour time windows
+
+offense8_precinct_4hrwindows <- offense8_precinct_4hrwindows |>
+  tidyr::complete(
+    addr_pct_cd = bronx_precinct_codes,
+    ofns_desc,
+    vic_age_group,
+    window_start = 0:23,
+    fill = list(complaint_count = 0)
+  )
+
+# Step 31.5 - calculate each precinct's percentage of total
+# complaints across the 12 Bronx precincts for each combination
+# of 8 offenses, 5 victim age groups and 24 four-hour time windows
+
+offense8_precinct_4hrwindows <- offense8_precinct_4hrwindows |>
+  group_by(ofns_desc, vic_age_group, window_start) |>
+  mutate(
+    total_complaints = sum(complaint_count),
+    complaint_pct = if_else(
+      total_complaints > 0,
+      100 * complaint_count / total_complaints,
+      NA_real_
+    )
+  ) |>
+  ungroup()
+
+# Step 31.6 - validate that precinct percentages sum to 100%
+# across all 12 Bronx precincts for each combination of the
+# 8 selected offenses, 5 victim age groups and 24 four-hour
+# time windows with recorded complaints
+
+offense8_precinct_4hrwindows |>
+  filter(total_complaints > 0) |>
+  group_by(ofns_desc, vic_age_group, window_start) |>
+  summarise(
+    total_pct = sum(complaint_pct),
+    .groups = "drop"
+  ) |>
+  summarise(
+    min_pct = min(total_pct),
+    max_pct = max(total_pct)
+  )
+
+# Step 31.7 - compare complaint counts across the 12 Bronx
+# precincts against the four-hour window counts from Step 18
+# for all 960 combinations of the 8 selected offenses,
+# 5 victim age groups and 24 four-hour time windows
+
+offense8_precinct_check <- offense8_precinct_4hrwindows |>
+  group_by(ofns_desc, vic_age_group, window_start) |>
+  summarise(
+    precinct_count = sum(complaint_count),
+    .groups = "drop"
+  ) |>
+  left_join(
+    offense8_4hrwindows_gaps |>
+      select(ofns_desc, vic_age_group, window_start,
+             selectagegrp_window_count),
+    by = c("ofns_desc", "vic_age_group", "window_start")
+  ) |>
+  mutate(
+    count_difference = selectagegrp_window_count - precinct_count
+  )
+
+summary(offense8_precinct_check$count_difference)
+
+# Validation findings:
+# Complaint counts were compared across all 960 combinations
+# against the four-hour window analysis from Step 18.
+# The total difference of 128 corresponds to the 32 excluded
+# complaints, each appearing in 4 overlapping time windows.
+# The maximum difference for any individual combination
+# is 3 complaints.
+
+# Step 32 - export precinct complaint counts and percentages
+# for integration into the Shiny dashboard
+
+# The dataset contains 11,520 rows covering 12 Bronx precincts,
+# 8 selected offenses, 5 victim age groups and 24 overlapping
+# four-hour time windows.
+
+saveRDS(
+  offense8_precinct_4hrwindows,
+  "Figures/Final_Project/bronx_precinct_4hrwindows.rds"
 )

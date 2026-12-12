@@ -1,13 +1,5 @@
-# Bronx complaints dashboard (dashboard look: number tiles and cards)
-#
-# Run from the project root (open the .Rproj):  shiny::runApp("Dashboard")
-# Every path below is relative to the Dashboard folder.
-# Data: Dashboard/data/*.rds, made by the *_Dashboard_Data.R scripts in R_Scripts/
-#
-# Each tab lives in its own file (tab_*.R) with a *_ui() and a *_server() function.
-# Input and output ids start with the tab name (overview_, street_, subway_, victim_)
-# so that two tabs never use the same id.
-# Every card has an expand button (bottom right) that opens it full screen.
+# Bronx complaints dashboard
+# Run from the project root: shiny::runApp("Dashboard")
 
 # run once
 # install.packages(c("shiny", "bslib", "leaflet", "plotly", "sf"))
@@ -18,31 +10,27 @@ source("tab_streets.R")
 source("tab_subway.R")
 source("tab_victims.R")
 
-
 # Page
 ui <- page_navbar(
   title = "Complaints in the Bronx",
   id = "tabs",
   theme = dv_theme,
-  bg = dv_navy,          # navy bar with white tab names
+  bg = dv_navy,
   header = dv_css,
   fillable = FALSE,      # pages scroll; each card keeps its own height
   nav_panel("Overview", value = "Overview", overview_ui()),
   nav_panel("Streets",  value = "Streets",  streets_ui()),
   nav_panel("Subway",   value = "Subway",   subway_ui()),
-  nav_panel("Victims",  value = "Victims",  victims_ui())
-)
-
+  nav_panel("Victims",  value = "Victims",  victims_ui()))
 
 # Logic
 server <- function(input, output, session) {
-  # Precinct selected on the Streets tab; the Overview map can set it too
+  # Precinct shared by the Overview and Streets tabs
   street_precinct <- reactiveVal("All precincts")
 
   overview_server(input, output, session, street_precinct)
   streets_server(input, output, session, street_precinct)
   subway_server(input, output, session)
-  victims_server(input, output, session)
-}
+  victims_server(input, output, session)}
 
 shinyApp(ui = ui, server = server)

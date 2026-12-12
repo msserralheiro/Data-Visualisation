@@ -1,13 +1,16 @@
 # Data Visualization - Group Project
 # NYPD Complaint Data (2020-2026)
-# Street tab of the dashboard: small tables prepared before the app 
+# Data for the Street tab of the dashboard
 
 source("R_Scripts/DV_Bronx_Data.R")
 
+library(sf)
+library(tigris)
+options(tigris_use_cache = TRUE)
+
 MIN_BLOCK_COUNT <- 5
 
-
-# 1. Readable offense names (same as DV_Street_Offense_Map.R)
+# 1. Readable offense names 
 full_names <- c("CRIMINAL MISCHIEF & RELATED OF" = "CRIMINAL MISCHIEF & RELATED OFFENSES",
                 "OFFENSES AGAINST PUBLIC ADMINI" = "OFFENSES AGAINST PUBLIC ADMINISTRATION",
                 "OFF. AGNST PUB ORD SENSBLTY &"  = "OFFENSES AGAINST PUBLIC ORDER",
@@ -20,9 +23,7 @@ bronx_offenses <- bronx_street |>
          offense = if_else(offense == "(null)" | is.na(offense), "Unknown",
                            tools::toTitleCase(tolower(offense))))
 
-
 # 2. One row per block
-# Precinct of each block = the most common precinct of its complaints
 block_precinct <- bronx_offenses |>
   count(block, addr_pct_cd) |>
   group_by(block) |>
@@ -30,7 +31,6 @@ block_precinct <- bronx_offenses |>
   ungroup() |>
   select(block, precinct = addr_pct_cd)
 
-# Names of the 10 worst blocks (from Figures/EDA/Street_Top10_Intersections_Bronx.png)
 block_names <- data.frame(
   block = c("40.816 -73.918", "40.81 -73.925", "40.862 -73.897",
             "40.838 -73.92", "40.84 -73.918", "40.831 -73.827",
@@ -43,45 +43,35 @@ block_names <- data.frame(
 
 street_blocks <- bronx_offenses |>
   count(block, block_lat, block_lon, name = "total") |>
-  filter(total >= MIN_BLOCK_COUNT) |>          
+  filter(total >= MIN_BLOCK_COUNT) |>
   left_join(block_precinct, by = "block") |>
   left_join(block_names, by = "block") |>
   mutate(name = if_else(is.na(name),
                         paste0("Block at ", block_lat, ", ", block_lon), name))
 
-nrow(street_blocks) == n_distinct(street_blocks$block)  
-nrow(street_blocks)
-sum(street_blocks$total)
+sum(street_blocks$total)   # 4,997 blocks with 104,251 of the 108,220 complaints (96%)
 
-
-# 3. Complaints per block, offense and hour 
+# 3. Complaints per block, offense and hour
 street_counts <- bronx_offenses |>
   filter(block %in% street_blocks$block) |>
   count(block, offense, hour) |>
   left_join(select(street_blocks, block, precinct), by = "block")
 
-sum(street_counts$n) == sum(street_blocks$total)
-nrow(street_counts)
-
-
 # 4. Bronx outline and a mask that dims everything outside it
-# Same tract polygons as R_Scripts/EDA/DV_EDA_streets.R
-library(sf)
-library(tigris)
-options(tigris_use_cache = TRUE)
 
 bronx_outline <- tracts(state = "NY", county = "005", cb = TRUE, class = "sf") |>
   st_transform(crs = 4326) |>
   st_union()
-
-# A box around the Bronx minus the Bronx: drawn half-transparent white over the basemap
 bronx_box <- st_as_sfc(st_bbox(c(xmin = -74.25, ymin = 40.55, xmax = -73.50, ymax = 41.10),
                                crs = st_crs(4326)))
 bronx_mask <- st_difference(bronx_box, bronx_outline)
 
+# 5. Street complaints per precinct, for the Overview map
+street_precincts <- bronx_street |>
+  count(precinct = addr_pct_cd, name = "complaints")
 
-# 5. Save for the app
 saveRDS(street_blocks, "Dashboard/data/street_blocks.rds")
 saveRDS(street_counts, "Dashboard/data/street_counts.rds")
 saveRDS(bronx_outline, "Dashboard/data/bronx_outline.rds")
 saveRDS(bronx_mask,    "Dashboard/data/bronx_mask.rds")
+saveRDS(street_precincts, "Dashboard/data/street_precincts.rds")

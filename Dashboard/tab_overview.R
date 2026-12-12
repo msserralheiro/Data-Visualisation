@@ -1,7 +1,7 @@
 # Tab "Overview": the dashboard at a glance; the tile, the tab names in the text
 # and every precinct of the map open the tab with the details
 # Data: intro_borough.rds and intro_places.rds (R_Scripts/Subway/DV_Subway_Dashboard_Data.R),
-#       street_counts.rds (R_Scripts/Street/DV_Street_Dashboard_Data.R),
+#       street_precincts.rds (R_Scripts/Street/DV_Street_Dashboard_Data.R),
 #       bronx_precinct_map.rds (R_Scripts/Victims/DV_Victim_Dashboard_Data.R)
 # Ids:  every input and output id starts with "overview_"
 
@@ -9,7 +9,7 @@
 # Data
 overview_borough <- read_data("intro_borough.rds")
 overview_places  <- read_data("intro_places.rds")
-overview_street  <- read_data("street_counts.rds")
+overview_street  <- read_data("street_precincts.rds")
 overview_map     <- read_data("bronx_precinct_map.rds")
 
 # Short names for the 6 places (labels at the end of each line)
@@ -33,8 +33,7 @@ street_2025 <- overview_borough |>
 bronx_2025 <- filter(street_2025, boro_nm == "BRONX")
 
 # Street complaints per precinct, for the map colours
-precinct_street <- overview_street |> count(precinct, wt = n, name = "complaints")
-overview_map <- left_join(overview_map, precinct_street, by = "precinct")
+overview_map <- left_join(overview_map, overview_street, by = "precinct")
 overview_pal <- colorNumeric(c("#DCE8F4", dv_navy), domain = overview_map$complaints)
 
 

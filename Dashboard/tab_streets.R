@@ -62,7 +62,8 @@ streets_ui <- function() {
               plotlyOutput("street_offense_chart"), height = 520)
     ),
     dv_card("Street complaints by hour of the day",
-            plotOutput("street_hour_chart"), height = 400),
+            dv_chart_title("street_hour_title"),
+            plotOutput("street_hour_chart"), height = 420),
     helpText(caption)
   )
 }
@@ -73,7 +74,7 @@ streets_ui <- function() {
 streets_server <- function(input, output, session, street_precinct) {
 
   output$street_precinct_map <- renderLeaflet({
-    leaflet(street_precinct_map, options = leafletOptions(zoomControl = FALSE)) |>
+    leaflet(street_precinct_map, options = dv_map_options(locked = TRUE)) |>   # no zoom, no drag
       addTiles(options = tileOptions(opacity = 0.45)) |>
       addPolygons(layerId = ~precinct,                       # the id of the click
                   color = dv_navy, weight = 1, fillColor = dv_grey, fillOpacity = 0.25,
@@ -153,7 +154,7 @@ streets_server <- function(input, output, session, street_precinct) {
 
   output$street_map <- renderLeaflet({
     req(nrow(map_blocks()) > 0)
-    leaflet(map_blocks()) |>
+    leaflet(map_blocks(), options = dv_map_options()) |>
       addTiles(options = tileOptions(opacity = 0.45)) |>     # OpenStreetMap, faded so the dots stand out
       addPolygons(data = bronx_mask, stroke = FALSE,         # dims everything outside the Bronx
                   fillColor = "white", fillOpacity = 0.75) |>
@@ -163,10 +164,12 @@ streets_server <- function(input, output, session, street_precinct) {
                        layerId = ~block,                     # the id of the click
                        radius = DOT_RADIUS, stroke = FALSE,
                        fillColor = ~pal(n), fillOpacity = 0.9,
-                       label = ~paste0(name, ": ", n, " complaints (precinct ", precinct, ")")) |>
+                       label = ~lapply(paste0("<b>", name, "</b><br>", n, " complaints<br>Precinct ",
+                                              precinct), HTML)) |>
       addLegend(pal = pal, values = ~n, title = "Complaints<br>per block") |>
       fitBounds(min(map_blocks()$block_lon), min(map_blocks()$block_lat),   # zoom to the blocks shown
-                max(map_blocks()$block_lon), max(map_blocks()$block_lat))
+                max(map_blocks()$block_lon), max(map_blocks()$block_lat)) |>
+      dv_bronx_min_zoom()
   })
 
   # Subway stations on top of the blocks (blue with a white border), shown or hidden by the checkbox.
@@ -182,8 +185,9 @@ streets_server <- function(input, output, session, street_precinct) {
                        group = "stations",
                        radius = 5, color = "white", weight = 1.5, opacity = 1,
                        fillColor = dv_blue, fillOpacity = 1,
-                       label = ~paste0(station, " subway station: ", format(complaints, big.mark = ","),
-                                       " subway complaints, ", share_window, "% between 14:00 and 15:59")) |>
+                       label = ~lapply(paste0("<b>", station, " subway station</b><br>",
+                                              format(complaints, big.mark = ","), " subway complaints<br>",
+                                              share_window, "% between 14:00 and 15:59"), HTML)) |>
       addLegend(colors = dv_blue, labels = "Top 2 subway stations", opacity = 1,
                 position = "bottomright", layerId = "stations_legend")
   })
@@ -231,7 +235,7 @@ streets_server <- function(input, output, session, street_precinct) {
                      "Miscellaneous Penal Law"              = "Misc. penal law",
                      "Offenses Against Public Administration" = "Public administration")
     d <- mutate(d, label = if_else(offense %in% names(short_names), short_names[offense], offense),
-                   label = sapply(label, function(x) paste(strwrap(x, width = 18), collapse = "<br>")))
+                   label = sapply(label, function(x) paste(strwrap(x, width = 16), collapse = "<br>")))
     p <- ggplot(d, aes(x = n, y = reorder(label, n), fill = highlight, key = offense,
                        text = paste0(offense, ": ", format(n, big.mark = ","), " street complaints"))) +
       geom_col(width = 0.6) +
@@ -242,13 +246,22 @@ streets_server <- function(input, output, session, street_precinct) {
       labs(x = "Street complaints", y = NULL) +
       theme_dv +
       theme(panel.grid.major.y = element_blank())
+    # Fixed margins and label width, so the chart does not move inside its card
+    # when the offense or precinct changes
     ggplotly(p, tooltip = "text", source = "street_bars") |>
       event_register("plotly_click") |>
       config(displayModeBar = FALSE) |>
-      layout(showlegend = FALSE)
+      layout(showlegend = FALSE,
+             margin = list(l = 125, r = 10, t = 10, b = 50),
+             yaxis = list(automargin = FALSE, tickfont = list(size = 12)),
+             xaxis = list(automargin = FALSE))
   })
 
   # Complaints by hour of the day, for the selected offense
+  output$street_hour_title <- renderText({
+    paste0("When it happens on the street: ", tolower(input$street_offense), ", by hour")
+  })
+
   output$street_hour_chart <- renderPlot(res = 96, {
     d <- shown_counts()
     if (input$street_offense != "All offenses") d <- filter(d, offense == input$street_offense)
@@ -261,8 +274,7 @@ streets_server <- function(input, output, session, street_precinct) {
     ggplot(d, aes(x = hour, y = n)) +
       geom_col(fill = dv_blue) +
       scale_x_continuous(breaks = seq(0, 21, 3)) +
-      labs(title = paste0("When it happens on the street: ", tolower(input$street_offense), ", by hour"),
-           x = "Hour of the day (time the offense happened)", y = "Street complaints",
+      labs(x = "Hour of the day (time the offense happened)", y = "Street complaints",
            caption = "Unknown times are sometimes recorded as 0h or 12h.") +
       theme_dv
   })

@@ -1,51 +1,42 @@
-# Shared by every tab of the dashboard: libraries, data folder, colours, caption,
-# ggplot theme and the dashboard look (bslib theme and card style)
+# Shared by every tab: libraries, colours, theme, card and map helpers
 
 library(shiny)
-library(bslib)     # cards, number tiles and the page with tabs (installed with shiny)
+library(bslib)
 library(leaflet)
 library(plotly)
-library(sf)        # the Bronx outline and mask are sf objects
+library(sf)
 library(ggplot2)
 library(dplyr)
 
-
-# Data: the .rds files in data/, made by the *_Dashboard_Data.R scripts in R_Scripts/
 data_dir <- "data"
 read_data <- function(file) readRDS(file.path(data_dir, file))
 
-# Images (the subway ridership figure) are in www/, served as img/
 addResourcePath("img", "www")
 
-
-# Colours used in every tab
+# Colours
 dv_blue   <- "#2E75B6"
 dv_orange <- "#E8792F"
 dv_grey   <- "#9AA3AB"
 dv_navy   <- "#1B2A4A"
 
-# Data source, shown under every view
 caption <- "Data: NYPD Complaint Data, NYC Open Data (complaints reported from January 2024 to June 2026)"
 
-# Same look for every ggplot chart
 theme_dv <- theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"),
         plot.caption = element_text(hjust = 1),
         panel.grid.minor = element_blank())
 
-# Bronx outline and a mask that dims everything outside it (used by the maps)
+# Bronx outline and a mask that dims everything outside it
 bronx_outline <- read_data("bronx_outline.rds")
 bronx_mask    <- read_data("bronx_mask.rds")
 
-
-# Dashboard look: light grey page, white cards with a navy header bar
+# Look
 dv_theme <- bs_theme(
   version   = 5,
   primary   = dv_navy,
   secondary = dv_blue,
   bg        = "#FFFFFF",
-  fg        = "#222222"
-)
+  fg        = "#222222")
 
 dv_css <- tags$style(HTML("
   body { background-color: #EEF1F4; }
@@ -64,29 +55,22 @@ dv_css <- tags$style(HTML("
   #victim_precinct_map .legend { font-size: 10px; line-height: 12px; padding: 3px 6px; }   /* small map: small legend */
 "))
 
-# Card with a header bar and an expand button (bottom right) that opens it full screen
+# Card with an expand button (full screen)
 dv_card <- function(title, ..., height = NULL) {
   card(full_screen = TRUE, height = height,
        card_header(title),
-       card_body(...))
-}
+       card_body(...))}
 
-# Chart title as page text above the chart (not inside the plot), so it wraps instead of
-# being cut off when the window gets narrow. id = a textOutput made in the server.
+# Chart title above the chart, so it wraps on narrow screens
 dv_chart_title <- function(id) {
-  textOutput(id, container = function(...) tags$p(class = "chart-title", ...))
-}
+  textOutput(id, container = function(...) tags$p(class = "chart-title", ...))}
 
-
-# Maps
-# Bronx bounds (with a small margin): the maps cannot be panned outside them
+# Maps: no panning outside the Bronx
 bronx_bbox <- sf::st_bbox(bronx_outline)
 bronx_bounds <- list(lng1 = bronx_bbox[["xmin"]] - 0.03, lat1 = bronx_bbox[["ymin"]] - 0.02,
                      lng2 = bronx_bbox[["xmax"]] + 0.03, lat2 = bronx_bbox[["ymax"]] + 0.02)
 
-# Map options: no zoom with the mouse wheel or trackpad, only with the +/- buttons,
-# and no further in than street level.
-# locked = TRUE for the small precinct maps: no zoom and no drag at all, only clicks
+# Zoom only with +/-; locked = TRUE for the small precinct maps (clicks only)
 dv_map_options <- function(locked = FALSE) {
   if (locked) {
     leafletOptions(zoomControl = FALSE, dragging = FALSE, scrollWheelZoom = FALSE,
@@ -96,12 +80,9 @@ dv_map_options <- function(locked = FALSE) {
     leafletOptions(scrollWheelZoom = FALSE, doubleClickZoom = FALSE, maxZoom = 17,
                    maxBounds = list(c(bronx_bounds$lat1, bronx_bounds$lng1),
                                     c(bronx_bounds$lat2, bronx_bounds$lng2)),
-                   maxBoundsViscosity = 1)
-  }
-}
+                   maxBoundsViscosity = 1) }}
 
-# The furthest a map can zoom out is the whole Bronx
-# (the zoom level is worked out in the browser, as it depends on the size of the map)
+# Zoom out no further than the whole Bronx
 dv_bronx_min_zoom <- function(map) {
   htmlwidgets::onRender(map, "
     function(el, x, b) {
@@ -111,5 +92,4 @@ dv_bronx_min_zoom <- function(map) {
       m.whenReady(limit);
       m.on('resize', limit);   // the expand button makes the map bigger
     }", data = list(lng1 = bronx_bbox[["xmin"]], lat1 = bronx_bbox[["ymin"]],
-                    lng2 = bronx_bbox[["xmax"]], lat2 = bronx_bbox[["ymax"]]))
-}
+                    lng2 = bronx_bbox[["xmax"]], lat2 = bronx_bbox[["ymax"]]))}

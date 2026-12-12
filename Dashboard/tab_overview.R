@@ -1,10 +1,4 @@
-# Tab "Overview": the dashboard at a glance; the tile, the tab names in the text
-# and every precinct of the map open the tab with the details
-# Data: intro_borough.rds and intro_places.rds (R_Scripts/Subway/DV_Subway_Dashboard_Data.R),
-#       street_precincts.rds (R_Scripts/Street/DV_Street_Dashboard_Data.R),
-#       bronx_precinct_map.rds (R_Scripts/Victims/DV_Victim_Dashboard_Data.R)
-# Ids:  every input and output id starts with "overview_"
-
+# Tab "Overview"
 
 # Data
 overview_borough <- read_data("intro_borough.rds")
@@ -12,7 +6,7 @@ overview_places  <- read_data("intro_places.rds")
 overview_street  <- read_data("street_precincts.rds")
 overview_map     <- read_data("bronx_precinct_map.rds")
 
-# Short names for the 6 places (labels at the end of each line)
+# Short names for the 6 places
 overview_place_names <- c("STREET"                     = "Street",
                           "TRANSIT - NYC SUBWAY"       = "Subway",
                           "RESIDENCE - APT. HOUSE"     = "Apartment building",
@@ -23,21 +17,17 @@ overview_places <- overview_places |>
   mutate(place = overview_place_names[prem_typ_desc],
          focus = place %in% c("Street", "Subway"))
 
-
-# Number for the tile: street complaints per 1,000 residents in 2025,
-# and the Bronx's rank among the 5 boroughs
+# Tile: Bronx street complaints per 1,000 residents in 2025 and its rank
 fmt <- function(x) format(x, big.mark = ",")
 street_2025 <- overview_borough |>
   filter(place == "Street", report_year == 2025) |>
   mutate(rank = min_rank(desc(per_1000)))
 bronx_2025 <- filter(street_2025, boro_nm == "BRONX")
 
-# Street complaints per precinct, for the map colours
 overview_map <- left_join(overview_map, overview_street, by = "precinct")
 overview_pal <- colorNumeric(c("#DCE8F4", dv_navy), domain = overview_map$complaints)
 
-
-# Tile that opens a tab when clicked
+# Clickable tile and text link that open a tab
 overview_tile <- function(title, value, note, icon_name, tab) {
   value_box(
     title = title,
@@ -45,18 +35,12 @@ overview_tile <- function(title, value, note, icon_name, tab) {
     p(note),
     showcase = icon(icon_name),
     class = "clickable",
-    onclick = paste0("Shiny.setInputValue('overview_go', '", tab, "', {priority: 'event'})")
-  )
-}
+    onclick = paste0("Shiny.setInputValue('overview_go', '", tab, "', {priority: 'event'})"))}
 
-
-# Link in the text that opens a tab
 tab_link <- function(tab) {
   tags$a(class = "tab-link", href = "#", tab, .noWS = "after",   # no space before the colon
          onclick = paste0("Shiny.setInputValue('overview_go', '", tab,
-                          "', {priority: 'event'}); return false;"))
-}
-
+                          "', {priority: 'event'}); return false;"))}
 
 # Page
 overview_ui <- function() {
@@ -75,15 +59,11 @@ overview_ui <- function() {
                     "click a block to see its offense types and hours."),
             tags$li(tab_link("Subway"), ": subway complaints by weekday and hour, and the 5 stations with ",
                     "the most complaints in each borough (or in the whole city) and their hours."),
-            tags$li(tab_link("Victims"), ": Bronx complaints for 8 offenses, by victim age group and hour of the day.")
-          ),
+            tags$li(tab_link("Victims"), ": Bronx complaints for 8 offenses, by victim age group and hour of the day.")),
           p(class = "small-note",
             "Data: NYPD Complaint Data, NYC Open Data. Borough and place charts (and the tile): ",
             "complaints reported 2020-2025 (2026 excluded, its data ends in June); population: 2020 US Census. ",
-            "Precinct map and the Streets, Subway and Victims tabs: complaints reported from January 2024 to June 2026.")
-        )
-      )
-    ),
+            "Precinct map and the Streets, Subway and Victims tabs: complaints reported from January 2024 to June 2026.")))),
     layout_columns(
       col_widths = c(5, 7),
       layout_column_wrap(
@@ -95,27 +75,18 @@ overview_ui <- function() {
         dv_card("The 6 places with the most complaints, all NYC",
                 p(class = "chart-subtitle",
                   "Complaints per year reported, 2020-2025; street and subway in colour"),
-                plotOutput("overview_places_chart"), height = 340)
-      ),
+                plotOutput("overview_places_chart"), height = 340)),
       dv_card("Bronx street complaints by precinct (click a precinct)",
               leafletOutput("overview_map"),
               p(class = "small-note", "Click a precinct to open it on the Streets tab."),
-              height = 676)
-    )
-  )
-}
-
+              height = 676)))}
 
 # Logic
-# street_precinct: the precinct selected on the Streets tab (shared with streets_server)
 overview_server <- function(input, output, session, street_precinct) {
 
-  # Clicking a tile opens its tab
   observeEvent(input$overview_go, {
-    nav_select("tabs", input$overview_go)
-  })
+    nav_select("tabs", input$overview_go)})
 
-  # Street complaints per 1,000 residents, by borough; the Bronx in orange
   output$overview_borough_chart <- renderPlot(res = 96, {
     d <- filter(overview_borough, place == "Street")
     ggplot(d, aes(report_year, per_1000, group = borough)) +
@@ -126,14 +97,12 @@ overview_server <- function(input, output, session, street_precinct) {
                 aes(label = borough), hjust = -0.1, size = 3.5) +
       scale_x_continuous(breaks = 2020:2025, expand = expansion(mult = c(0.02, 0.3))) +
       labs(x = NULL, y = "Per 1,000 residents") +
-      theme_dv
-  })
+      theme_dv})
 
-  # Precinct map, darker = more street complaints
   output$overview_map <- renderLeaflet({
     leaflet(overview_map, options = dv_map_options()) |>
       addTiles(options = tileOptions(opacity = 0.45)) |>
-      addPolygons(layerId = ~precinct,                       # the id of the click
+      addPolygons(layerId = ~precinct,
                   color = "white", weight = 1.5,
                   fillColor = ~overview_pal(complaints), fillOpacity = 0.85,
                   label = ~lapply(paste0("<b>Precinct ", precinct, "</b><br>",
@@ -147,24 +116,19 @@ overview_server <- function(input, output, session, street_precinct) {
                                                                    "color" = "white"))) |>
       addLegend(pal = overview_pal, values = ~complaints, title = "Street<br>complaints",
                 position = "bottomright") |>
-      dv_bronx_min_zoom()
-  })
+      dv_bronx_min_zoom()})
 
-  # Clicking a precinct opens the Streets tab with that precinct selected
+  # A precinct click opens Streets with that precinct
   observeEvent(input$overview_map_shape_click, {
     street_precinct(input$overview_map_shape_click$id)
-    nav_select("tabs", "Streets")
-  })
+    nav_select("tabs", "Streets")})
 
-  # Complaints per year in the 6 places with the most complaints (all NYC);
-  # street and subway in colour, the other 4 in grey, each line labelled at its end
   output$overview_places_chart <- renderPlot(res = 96, {
-    # Line-end labels, pushed apart where lines end close together (at least 9,000 apart)
+    # Line-end labels pushed apart (at least 9,000)
     ends <- filter(overview_places, report_year == 2025) |> arrange(n)
     ends$label_y <- ends$n
     for (i in seq_len(nrow(ends))[-1]) {
-      ends$label_y[i] <- max(ends$n[i], ends$label_y[i - 1] + 9000)
-    }
+      ends$label_y[i] <- max(ends$n[i], ends$label_y[i - 1] + 9000)}
     ggplot(overview_places, aes(report_year, n, group = place)) +
       geom_line(data = filter(overview_places, !focus), colour = "grey75") +
       geom_line(data = filter(overview_places, focus), aes(colour = place), linewidth = 1.5) +
@@ -176,6 +140,4 @@ overview_server <- function(input, output, session, street_precinct) {
       scale_x_continuous(breaks = 2020:2025, expand = expansion(mult = c(0.02, 0.38))) +
       scale_y_continuous(labels = scales::label_comma()) +
       labs(x = NULL, y = "Complaints") +
-      theme_dv
-  })
-}
+      theme_dv})}

@@ -11,15 +11,32 @@
 # in line with the group's methodology. Hourly patterns are based
 # on recorded occurrence times.
 
+# The victim age analysis includes only complaints with
+# valid victim age groups and victim sex coded as M or F.
+
 ### Data loading
 
+# Run this script from the project root.
+# Place nypd_2020_2026.rds in the Data folder.
 # Run DV_Data_Loading.R before running this script.
+# In GitHub, the data-loading script is in R_Scripts.
 
 ### LIBRARIES
 
 library(dplyr)
 library(ggplot2)
 library(plotly)
+
+### OUTPUT FOLDER
+
+# Generated outputs are saved separately in Figures/Final_Project
+# to avoid overwriting submitted figures and dashboard data.
+
+dir.create(
+  "Figures/Final_Project",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
 
 #### SECTION I - INITIAL INVESTIGATION
 
@@ -28,10 +45,6 @@ library(plotly)
 # These offenses were selected due to their high complaint
 # volumes, similar suspect age data availability and
 # differences in the seriousness of the offenses.
-
-# The focus subsequently shifted to victim age patterns
-# due to better data availability, followed by an
-# exploration of daytime complaint patterns.
 
 # The focus subsequently shifted to victim age patterns
 # due to better data availability, followed by an
@@ -72,9 +85,9 @@ victim_age_eda <- nypd |>
 
 victim_age_eda
 
-# Step 1a - visualize daytime complaint percentages by victim age group
+# Step 1.1 - visualize daytime complaint percentages by victim age group
 
-ggplot(victim_age_eda, aes(x = vic_age_group, y = pct_daytime)) +
+victim_age_eda_plot <- ggplot(victim_age_eda, aes(x = vic_age_group, y = pct_daytime)) +
   geom_col() + geom_text(
     aes(label = paste0(pct_daytime, "%")),
     vjust = -0.5,
@@ -84,13 +97,26 @@ ggplot(victim_age_eda, aes(x = vic_age_group, y = pct_daytime)) +
     title = "Daytime felony assault complaints by victim age group",
     subtitle = "08:00–19:59 | Bronx | 2024–2025",
     x = "Victim age group",
-    y = "Share of daytime complaints (%)",
+    y = "Daytime share of complaints (%)",
     caption = "Percentages are calculated separately for each victim age group."
   ) +
   theme_minimal() +
   theme(
     plot.caption = element_text(hjust = 0, color = "grey35")
   )
+
+victim_age_eda_plot
+
+# Step 1.2 - export daytime complaint percentages by victim age group
+
+ggsave(
+  filename = "Figures/Final_Project/DV_Bronx_EDA_Daytime_Felony_Assault.png",
+  plot = victim_age_eda_plot,
+  width = 8,
+  height = 5,
+  dpi = 300,
+  bg = "white"
+)
 
 # Step 2 - filter data for the two selected age groups (25-44 and 65+)
 
@@ -143,7 +169,7 @@ felony_assault_2agegrps_day_check <- felony_assault_2agegrps |>
 
 felony_assault_2agegrps_day_check
 
-# Step 4a - combine results for both daytime definitions
+# Step 4.1 - combine results for both daytime definitions
 
 daytime_comparison <- bind_rows(
   felony_assault_2agegrps_day |>
@@ -155,10 +181,10 @@ daytime_comparison <- bind_rows(
 
 daytime_comparison
 
-# Step 4b - visualize daytime complaint percentages by year,
+# Step 4.2 - visualize daytime complaint percentages by year,
 # victim age group and daytime definition
 
-ggplot(daytime_comparison, aes(
+daytime_comparison_plot <- ggplot(daytime_comparison, aes(
   x = factor(year),
   y = pct_daytime,
   fill = vic_age_group
@@ -184,7 +210,7 @@ ggplot(daytime_comparison, aes(
     title = "Daytime felony assault complaints by year and victim age",
     subtitle = "Bronx | 2024–2025",
     x = "Year",
-    y = "Share of daytime complaints (%)",
+    y = "Daytime share of complaints (%)",
     fill = "Victim age group",
     caption = "Percentages are calculated separately for each victim age group."
   ) +
@@ -192,6 +218,19 @@ ggplot(daytime_comparison, aes(
   theme(
     plot.caption = element_text(hjust = 0, color = "grey35")
   )
+
+daytime_comparison_plot
+
+# Step 4.3 - export the daytime definition comparison
+
+ggsave(
+  filename = "Figures/Final_Project/DV_Bronx_EDA_Daytime_Comparison.png",
+  plot = daytime_comparison_plot,
+  width = 9,
+  height = 5,
+  dpi = 300,
+  bg = "white"
+)
 
 # Since the pattern remains consistent, retain the original daytime
 # window (08:00-19:59) for the comparison across the 5 selected offenses.
@@ -267,10 +306,65 @@ offense5_day_gaps_plot <- offense5_day_gaps |>
 # offenses for 2024, 2025 and January-June 2026,
 # based on occurrence dates
 
-### ******* viz code to add 
+offense5_day_heatmap <- ggplot(
+  offense5_day_gaps_plot,
+  aes(x = period, y = ofns_desc, fill = gap_pp)
+) +
+  geom_tile(color = "white") +
+  geom_text(
+    aes(label = sprintf("%+.1f", gap_pp)),
+    size = 3.5,
+    color = "grey35"
+  ) +
+  scale_fill_gradient(
+    low = "white",
+    high = "#E8792F",
+    limits = c(0, NA),
+    name = "Gap (pp)",
+    guide = guide_colorbar(frame.colour = "grey50")
+  ) +
+  scale_y_discrete(
+    limits = c(
+      "HARRASSMENT 2",
+      "PETIT LARCENY",
+      "CRIMINAL MISCHIEF & RELATED OF",
+      "FELONY ASSAULT",
+      "GRAND LARCENY"
+    ),
+    labels = c(
+      "Harassment 2",
+      "Petit Larceny",
+      "Criminal Mischief",
+      "Felony Assault",
+      "Grand Larceny"
+    )
+  ) +
+  labs(
+    title = "Daytime complaint patterns across five selected offenses",
+    subtitle = "Victims aged 65+ vs. 25-44 | 08:00-19:59 | Bronx",
+    x = "Occurrence period",
+    y = NULL
+  ) +
+  theme(
+    panel.grid = element_blank(),
+    plot.title.position = "plot"
+  )
 
-# Step 6 - check missing and invalid victim ages across the
-# 5 offenses selected in Step 5
+offense5_day_heatmap
+
+# Step 5.5 - export the daytime gap heatmap
+
+ggsave(
+  filename = "Figures/Final_Project/DV_Bronx_EDA_Daytime_Gaps.png",
+  plot = offense5_day_heatmap,
+  width = 8,
+  height = 5,
+  dpi = 300,
+  bg = "white"
+)
+
+# Step 6 - check victim age data availability and
+# inclusion criteria across the 5 selected offenses
 
 offense5_age_quality <- nypd |>
   filter(
@@ -279,18 +373,23 @@ offense5_age_quality <- nypd |>
     occurred_on < as.Date("2026-07-01"),
     ofns_desc %in% unique(offense5_day$ofns_desc)
   ) |>
+  mutate(
+    validage_flag = vic_age_group %in%
+      c("<18", "18-24", "25-44", "45-64", "65+"),
+    validsex_flag = vic_sex %in% c("M", "F")
+  ) |>
   group_by(ofns_desc) |>
   summarise(
     total = n(),
-    missing_age = sum(
-      is.na(vic_age_group) |
-        !vic_age_group %in% c("<18", "18-24", "25-44", "45-64", "65+")
-    ),
+    missing_age = sum(!validage_flag),
     missing_pct = round(100 * missing_age / total, 1),
+    excluded_sex = sum(validage_flag & !validsex_flag),
+    eligible_count = sum(validage_flag & validsex_flag),
+    eligible_pct = round(100 * eligible_count / total, 1),
     .groups = "drop"
   )
 
-print(offense5_age_quality, n = Inf)
+print(offense5_age_quality, n = Inf, width = Inf)
 
 # Findings:
 # Victims aged 65+ show a higher proportion of daytime
@@ -337,18 +436,43 @@ bronx_age_distr <- bronx_eda |>
 
 print(bronx_age_distr)
 
+# Step 8.1 - examine victim age data availability
+# and the impact of the victim gender inclusion criterion
+
+bronx_victim_quality <- bronx_eda |>
+  mutate(
+    validage_flag = vic_age_group %in%
+      c("<18", "18-24", "25-44", "45-64", "65+"),
+    validsex_flag = vic_sex %in% c("M", "F")
+  ) |>
+  summarise(
+    total = n(),
+    validage_count = sum(validage_flag),
+    validage_pct = round(100 * validage_count / total, 1),
+    excluded_sex = sum(validage_flag & !validsex_flag),
+    eligible_count = sum(validage_flag & validsex_flag),
+    eligible_pct = round(100 * eligible_count / total, 1)
+  )
+
+print(bronx_victim_quality)
+
 # Findings:
 # Of the 319,193 Bronx complaints reported between January 2024
-# and June 2026, 71.3% have valid victim age data and 28.7%
-# have missing or invalid age values.
+# and June 2026, 71.3% have valid victim age data.
 
-# Because a considerable proportion of complaints lack valid
-# victim age data, the next step is to check age data availability by
+# Of these, 2,134 complaints have victim gender codes other
+# than M or F and are excluded from the victim age analysis.
+
+# A total of 225,353 complaints (70.6%) meet both
+# inclusion criteria.
+
+# The next step is to examine victim data availability by
 # offense type before selecting offenses for further analysis.
 
 #### SECTION III - OFFENSE COMPOSITION AND SELECTION
 
-# Step 9 - examine complaint volumes and victim age data availability by offense
+# Step 9 - check complaint volumes and availability
+# of valid victim age and gender data by offense
 
 bronx_offense_quality <- bronx_eda |>
   group_by(ofns_desc) |>
@@ -358,6 +482,11 @@ bronx_offense_quality <- bronx_eda |>
       vic_age_group %in% c("<18", "18-24", "25-44", "45-64", "65+")
     ),
     validage_pct = round(100 * validage_count / offense_count, 1),
+    eligible_count = sum(
+      vic_age_group %in% c("<18", "18-24", "25-44", "45-64", "65+") &
+        vic_sex %in% c("M", "F")
+    ),
+    eligible_pct = round(100 * eligible_count / offense_count, 1),
     .groups = "drop"
   ) |>
   arrange(desc(offense_count))
@@ -426,8 +555,8 @@ bronx_age_alloffenses_gaps |>
 # The selection was exploratory, without a formal numerical threshold.
 # All eight offenses will be retained for the hourly analysis.
 
-# Step 12 - check missing and invalid victim age data for the 8 selected 
-# offenses and missing hours for complaints with valid victim ages
+# Step 12 - check victim age and gender data availability
+# and missing occurrence hours for the 8 selected offenses
 
 offense8_data_quality <- bronx_eda |>
   filter(
@@ -444,30 +573,39 @@ offense8_data_quality <- bronx_eda |>
   ) |>
   mutate(
     validage_flag = vic_age_group %in%
-      c("<18", "18-24", "25-44", "45-64", "65+")
+      c("<18", "18-24", "25-44", "45-64", "65+"),
+    validsex_flag = vic_sex %in% c("M", "F")
   ) |>
   group_by(ofns_desc) |>
   summarise(
     offense_count = n(),
     missing_age_pct = round(100 * sum(!validage_flag) / offense_count, 1),
-    missing_hour_count = sum(validage_flag & is.na(hour)),
+    excluded_sex = sum(validage_flag & !validsex_flag),
+    eligible_count = sum(validage_flag & validsex_flag),
+    eligible_pct = round(100 * eligible_count / offense_count, 1),
+    missing_hour_count = sum(validage_flag & validsex_flag & is.na(hour)),
     .groups = "drop"
   ) |>
   arrange(desc(offense_count))
 
-print(offense8_data_quality)
+print(offense8_data_quality, n = Inf, width = Inf)
 
 # Findings:
-# The availability of valid victim age data varies across
-# the 8 selected offenses. Petit Larceny and Sex Crimes have
-# the highest percentages of missing or invalid victim age
-# data (34.8% and 26.8%).
+# The availability of valid victim age and gender data varies
+# across the 8 selected offenses.
 
-# None of the complaints with valid victim age data across
-# the 8 selected offenses have missing occurrence hours.
+# Petit Larceny and Sex Crimes have the lowest percentages
+# of complaints with both valid victim age data and gender
+# coded as M or F (65.0% and 72.8%, respectively).
 
-# All 8 offenses will be included in the planned hourly analysis,
-# taking into consideration the differences in age data availability.
+# A total of 1,362 complaints with valid victim ages have
+# gender codes other than M or F and are excluded.
+
+# The remaining 169,665 eligible complaints have no missing
+# occurrence hours.
+
+# All 8 selected offenses are retained for the hourly analysis,
+# taking into account differences in victim data availability.
 
 
 #### SECTION IV - HOURLY COMPLAINT PATTERNS: DISTRIBUTIONS AND BENCHMARKS
@@ -584,6 +722,62 @@ offense8_hourly_gaps |>
 # victims under 18 between 14:00 and 17:59, particularly for
 # Robbery, Assault 3, Grand Larceny and Harassment 2.
 
+# Step 17.1 - prepare hourly complaint patterns
+# for victims under 18 across the 8 selected offenses
+
+offense8_hourly_under18 <- offense8_hourly_gaps |>
+  filter(vic_age_group == "<18")
+
+# Step 17.2 - visualize hourly complaint patterns
+# for victims under 18 and the benchmark by offense
+
+offense8_hourly_under18_plot <- ggplot(
+  offense8_hourly_under18, aes(x = hour)
+) +
+  geom_line(
+    aes(y = selectagegrp_hour_pct, color = "Under 18"),
+    linewidth = 1
+  ) +
+  geom_line(
+    aes(y = othergrp_hour_pct, color = "Benchmark"),
+    linewidth = 0.9
+  ) +
+  facet_wrap(~ ofns_desc, ncol = 2) +
+  scale_color_manual(
+    values = c(
+      "Under 18" = "#E8792F",
+      "Benchmark" = "grey45"
+    ),
+    breaks = c("Under 18", "Benchmark"),
+    name = NULL
+  ) +
+  scale_x_continuous(breaks = seq(0, 23, by = 4)) +
+  scale_y_continuous(limits = c(0, NA)) +
+  labs(
+    title = "Hourly complaint patterns for victims under 18",
+    subtitle = "Under 18 vs. remaining four age groups combined | Bronx",
+    x = "Hour of occurrence",
+    y = "Share of complaints (%)"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    plot.title.position = "plot"
+  )
+
+offense8_hourly_under18_plot
+
+# Step 17.3 - export the hourly complaint profiles
+
+ggsave(
+  filename = "Figures/Final_Project/DV_Bronx_EDA_Hourly_Under18.png",
+  plot = offense8_hourly_under18_plot,
+  width = 10,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
 #### SECTION V - COMPARE ALTERNATIVE TIME WINDOWS ACROSS AGE GROUPS
 
 # Compare all 24 4-hour time windows to assess whether other windows
@@ -593,7 +787,7 @@ offense8_hourly_gaps |>
 # EDA question 1 - Do other age groups show comparable
 # percentage-point gaps during other 4-hour time windows?
 
-# Step 18a - generate all possible 4-hour time windows
+# Step 18 - generate all possible 4-hour time windows
 
 offense8_4hrwindows <- offense8_hourly_gaps |>
   tidyr::crossing(window_start = 0:23) |>
@@ -601,7 +795,7 @@ offense8_4hrwindows <- offense8_hourly_gaps |>
 
 nrow(offense8_4hrwindows)
 
-# Step 18b - calculate complaint counts, percentages and
+# Step 18.1 - calculate complaint counts, percentages and
 # percentage-point gaps for all 4-hour windows
 
 offense8_4hrwindows_gaps <- offense8_4hrwindows |>
@@ -706,7 +900,7 @@ offense8_afternoon_allgrp <- offense8_hourly_gaps |>
 
 print(offense8_afternoon_allgrp, n = 40, width = Inf)
 
-# Step 23a - examine hourly percentage-point gaps for victims
+# Step 23 - examine hourly percentage-point gaps for victims
 # under 18 during the afternoon window (14:00-17:59)
 # across the 8 selected offenses
 
@@ -723,7 +917,7 @@ offense8_hourly_gaps |>
   arrange(desc(hour_gap_pp)) |>
   as.data.frame()
 
-# Step 23b - compare afternoon complaint percentages for victims
+# Step 23.1 - compare afternoon complaint percentages for victims
 # under 18 against the remaining 4 age groups combined
 # across the 8 selected offenses
 
@@ -776,7 +970,7 @@ print(offense8_afternoon_under18, width = Inf)
 
 #### SECTION VII - VALIDATION AND SENSITIVITY ANALYSIS
 
-# Step 25a - validate afternoon complaint percentages (14:00-17:59)
+# Step 25 - validate afternoon complaint percentages (14:00-17:59)
 # for victims under 18 using complaint counts within this afternoon
 # window and across all 24 hours
 
@@ -791,7 +985,7 @@ offense8_afternoon_under18 |>
     check_selectagegrp_pct
   )
 
-# Step 25b - validate afternoon complaint percentages (14:00-17:59)
+# Step 25.1 - validate afternoon complaint percentages (14:00-17:59)
 # for the remaining 4 age groups combined using complaint counts
 # within this afternoon window and across all 24 hours
 
@@ -813,7 +1007,7 @@ offense8_afternoon_under18 |>
 # To check its impact on the afternoon gaps, complaints recorded
 # at exactly midnight will be excluded from this calculation only.
 
-# Step 26a - calculate the number and percentage of complaints
+# Step 26 - calculate the number and percentage of complaints
 # recorded at exactly midnight for each of the 8 selected
 # offenses and each of the 5 victim age groups
 
@@ -842,7 +1036,7 @@ offense8_midnight_check <- bronx_eda |>
 
 print(offense8_midnight_check, n = 40, width = Inf)
 
-# Step 26b - calculate exact midnight complaint counts for victims
+# Step 26.1 - calculate exact midnight complaint counts for victims
 # under 18 and the remaining 4 age groups combined
 # across the 8 selected offenses
 
@@ -863,7 +1057,7 @@ offense8_midnight_counts <- offense8_midnight_check |>
 
 offense8_midnight_counts
 
-# Step 26c - combine afternoon (14:00-17:59) results with exact
+# Step 26.2 - combine afternoon (14:00-17:59) results with exact
 # midnight complaint counts for both comparison groups
 # (under 18 and the remaining 4 age groups combined)
 
@@ -872,7 +1066,7 @@ offense8_midnight_sensitv <- offense8_afternoon_under18 |>
 
 dim(offense8_midnight_sensitv)
 
-# Step 26d - recalculate afternoon (14:00-17:59) percentages and
+# Step 26.3 - recalculate afternoon (14:00-17:59) percentages and
 # percentage-point gaps after excluding exact midnight complaints
 
 offense8_midnight_sensitv <- offense8_midnight_sensitv |>
@@ -888,7 +1082,7 @@ offense8_midnight_sensitv <- offense8_midnight_sensitv |>
     gap_change_pp = adjusted_gap_pp - afternoon_gap_pp
   )
 
-# Step 26e - compare afternoon (14:00-17:59) percentage-point
+# Step 26.4 - compare afternoon (14:00-17:59) percentage-point
 # gaps before and after excluding exact midnight complaints
 
 offense8_midnight_sensitv |>
@@ -1737,6 +1931,8 @@ offense8_precinct_check <- offense8_precinct_4hrwindows |>
 
 summary(offense8_precinct_check$count_difference)
 
+sum(offense8_precinct_check$count_difference)
+
 # Validation findings:
 # Complaint counts were compared across all 960 combinations
 # against the four-hour window analysis from Step 18.
@@ -1756,3 +1952,215 @@ saveRDS(
   offense8_precinct_4hrwindows,
   "Figures/Final_Project/bronx_precinct_4hrwindows.rds"
 )
+
+# Step 33 - explore geographical differences in afternoon
+# complaint patterns
+
+# The geographical dimension was introduced during the final
+# stage of the project to enable further exploration of the
+# temporal findings.
+
+# Step 33.1 - calculate afternoon robbery complaint counts
+# and percentages (14:00-17:59) for victims under 18 and
+# the remaining 4 age groups combined in each of the
+# 12 Bronx precincts
+
+offense8_precinct_robbery <- offense8_precinct_valid |>
+  filter(ofns_desc == "ROBBERY") |>
+  mutate(
+    age_comparison = if_else(
+      vic_age_group == "<18",
+      "Under 18",
+      "Other 4 age groups"
+    )
+  ) |>
+  group_by(addr_pct_cd, age_comparison) |>
+  summarise(
+    total = n(),
+    afternoon_count = sum(hour %in% 14:17),
+    afternoon_pct = 100 * afternoon_count / total,
+    .groups = "drop"
+  )
+
+print(offense8_precinct_robbery, n = Inf)
+
+# Step 33.2 - calculate afternoon robbery percentage-point
+# gaps (14:00-17:59) between victims under 18 and the
+# remaining 4 age groups combined for each of the
+# 12 Bronx precincts
+
+offense8_precinct_robbery_gaps <- offense8_precinct_robbery |>
+  tidyr::pivot_wider(
+    names_from = age_comparison,
+    values_from = c(total, afternoon_count, afternoon_pct)
+  ) |>
+  mutate(
+    gap_pp = round(
+      `afternoon_pct_Under 18` -
+        `afternoon_pct_Other 4 age groups`, 1
+    )
+  ) |>
+  arrange(desc(gap_pp))
+
+print(offense8_precinct_robbery_gaps, n = Inf, width = Inf)
+
+# Findings:
+# Victims under 18 for the robbery offense type show positive afternoon
+# percentage-point gaps (14:00-17:59) across all 12 Bronx
+# precincts when compared with the remaining 4 age groups
+# combined.
+
+# Precinct 50 has a small number of robbery complaints
+# involving victims under 18 (29 across all 24 hours).
+# Small complaint counts can lead to large percentage-point
+# gaps, so we need to be careful with interpretation 
+
+# Step 33.3 - visualize afternoon robbery gaps across
+# the 12 Bronx precincts for victims under 18
+
+robbery_precinct_plot <- ggplot(
+  offense8_precinct_robbery_gaps,
+  aes(
+    x = gap_pp,
+    y = reorder(addr_pct_cd, gap_pp),
+    fill = `total_Under 18` < 30
+  )
+) +
+  geom_col(width = 0.7) +
+  geom_text(
+    aes(label = sprintf("%+.1f", gap_pp)),
+    hjust = -0.2,
+    size = 3.5
+  ) +
+  scale_fill_manual(
+    values = c("FALSE" = "#E8792F", "TRUE" = "grey65"),
+    guide = "none"
+  ) +
+  scale_x_continuous(limits = c(0, 50)) +
+  labs(
+    title = "Afternoon robbery gaps across Bronx precincts",
+    subtitle = "Under 18 vs. remaining four age groups | 14:00-17:59",
+    x = "Percentage-point gap",
+    y = "Precinct",
+    caption = "Gray bar: fewer than 30 complaints involving victims under 18."
+  ) +
+  theme_minimal() +
+  theme(
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.title.position = "plot",
+    plot.caption = element_text(hjust = 0)
+  )
+
+robbery_precinct_plot
+
+# Step 33.4 - export the afternoon robbery gaps by precinct
+
+ggsave(
+  filename = "Figures/Final_Project/DV_Bronx_EDA_Robbery_Precincts.png",
+  plot = robbery_precinct_plot,
+  width = 8,
+  height = 6,
+  dpi = 300,
+  bg = "white"
+)
+
+# Step 33.5 - calculate afternoon complaint counts and
+# percentages (14:00-17:59) for victims under 18 and the
+# remaining 4 age groups combined across the 8 selected
+# offenses and 12 Bronx precincts
+
+offense8_precinct_afternoon <- offense8_precinct_valid |>
+  mutate(
+    age_comparison = if_else(
+      vic_age_group == "<18",
+      "Under 18",
+      "Other 4 age groups"
+    )
+  ) |>
+  group_by(addr_pct_cd, ofns_desc, age_comparison) |>
+  summarise(
+    total = n(),
+    afternoon_count = sum(hour %in% 14:17),
+    afternoon_pct = 100 * afternoon_count / total,
+    .groups = "drop"
+  )
+
+nrow(offense8_precinct_afternoon)
+
+# Step 33.6 - calculate afternoon percentage-point gaps
+# (14:00-17:59) between victims under 18 and the remaining
+# 4 age groups combined across the 8 selected offenses
+# and 12 Bronx precincts
+
+offense8_precinct_afternoon_gaps <- offense8_precinct_afternoon |>
+  tidyr::pivot_wider(
+    names_from = age_comparison,
+    values_from = c(total, afternoon_count, afternoon_pct)
+  ) |>
+  mutate(
+    gap_pp = round(
+      `afternoon_pct_Under 18` -
+        `afternoon_pct_Other 4 age groups`, 1
+    )
+  ) |>
+  arrange(ofns_desc, desc(gap_pp))
+
+nrow(offense8_precinct_afternoon_gaps)
+
+# Step 33.7 - count precincts with positive, negative and zero
+# afternoon percentage-point gaps (14:00-17:59) for victims
+# under 18 compared with the remaining 4 age groups combined,
+# separately for each of the 8 selected offenses
+
+offense8_precinct_consistency <- offense8_precinct_afternoon_gaps |>
+  group_by(ofns_desc) |>
+  summarise(
+    positive_gaps = sum(gap_pp > 0),
+    negative_gaps = sum(gap_pp < 0),
+    zero_gaps = sum(gap_pp == 0),
+    min_gap = min(gap_pp),
+    max_gap = max(gap_pp),
+    .groups = "drop"
+  ) |>
+  arrange(desc(positive_gaps))
+
+print(offense8_precinct_consistency, n = Inf, width = Inf)
+
+# Step 33.8 - examine complaint counts involving negative
+# afternoon percentage-point gaps (14:00-17:59) for
+# victims under 18 compared with the remaining 4 age
+# groups combined
+
+offense8_precinct_afternoon_gaps |>
+  filter(gap_pp < 0) |>
+  select(
+    addr_pct_cd,
+    ofns_desc,
+    `total_Under 18`,
+    `total_Other 4 age groups`,
+    `afternoon_count_Under 18`,
+    `afternoon_count_Other 4 age groups`,
+    gap_pp
+  ) |>
+  arrange(ofns_desc, gap_pp) |>
+  print(n = Inf, width = Inf)
+
+# Findings:
+# For 6 of the 8 selected offenses, victims under 18 show
+# positive afternoon percentage-point gaps (14:00-17:59)
+# across all 12 Bronx precincts compared with the remaining
+# 4 age groups combined.
+
+# Rape shows positive gaps in nine precincts and negative gaps
+# in precincts 41, 46 and 48.
+
+# Sex Crimes shows positive gaps in eight precincts and negative
+# gaps in precincts 41, 45, 46 and 52.
+
+# In precincts with negative gaps, complaint counts involving
+# victims under 18 across all 24 hours are relatively small
+# for Rape (31-32) but higher for Sex Crimes (116-226).
+
+# This shows that negative gaps are not limited to precincts
+# with small complaint counts.

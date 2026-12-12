@@ -48,10 +48,12 @@ subway_ui <- function() {
       dv_card("Top 5 stations (click a bar)",
               plotlyOutput("subway_top5_chart"), height = 400),
       dv_card("Subway complaints by weekday and hour of occurrence",
+              dv_chart_title("subway_heatmap_title"),
               plotlyOutput("subway_heatmap"), height = 400)
     ),
     dv_card("Hourly share of complaints at the top 5 stations",
-            plotlyOutput("subway_station_chart"), height = 420),
+            dv_chart_title("subway_station_title"),
+            plotlyOutput("subway_station_chart"), height = 440),
     dv_card("Does ridership explain the afternoon peak at the 2 Bronx stations with the most complaints?",
             tags$img(src = "img/Bronx_Top2_Complaints_vs_Ridership.png",
                      style = "width: 100%; max-width: 900px; margin: auto; display: block;",
@@ -99,6 +101,11 @@ subway_server <- function(input, output, session) {
   })
 
   # Weekday x hour heatmap of the selected borough
+  output$subway_heatmap_title <- renderText({
+    b <- borough_name()
+    paste0(toupper(substr(b, 1, 1)), substring(b, 2))   # "All boroughs", "Bronx", ...
+  })
+
   output$subway_heatmap <- renderPlotly({
     d <- if (input$subway_borough == ALL_BOROUGHS) count(subway_wday_hour, wday, hour, wt = n)
          else filter(subway_wday_hour, boro_nm == input$subway_borough)
@@ -109,25 +116,31 @@ subway_server <- function(input, output, session) {
       scale_y_discrete(limits = rev) +
       scale_x_continuous(breaks = 0:23, expand = c(0, 0)) +
       scale_fill_gradient(low = "#9ecae1", high = "#08306b") +
-      labs(title = tools::toTitleCase(borough_name()),   # the card header says what the chart shows
-           x = "Hour of the day", y = NULL, fill = "Complaints") +
+      labs(x = "Hour of the day", y = NULL, fill = "Complaints") +
       theme_dv +
       theme(panel.grid = element_blank())
-    ggplotly(p, tooltip = "text") |> config(displayModeBar = FALSE)
+    ggplotly(p, tooltip = "text") |>
+      config(displayModeBar = FALSE) |>
+      layout(margin = list(t = 10))   # the title is above the chart, as page text
   })
 
   # Top 5 stations of the borough; the selected one in orange
   output$subway_top5_chart <- renderPlotly({
     d <- top5() |>
       mutate(selected = station_name == input$subway_station,
-             # long names on two lines, so the bars get more room
-             station = sapply(gsub("-", "- ", station_label(station_name)),
-                              function(x) paste(strwrap(x, width = 12), collapse = "<br>")),
+             # long names on at most two lines of a fixed width, so every borough's
+             # chart has the same label space
+             station = sapply(gsub("-", "- ", station_label(station_name)), function(x) {
+                                lines <- strwrap(x, width = 18)
+                                if (length(lines) > 2) lines <- c(lines[1], paste0(lines[2], "..."))
+                                paste(lines, collapse = "<br>")
+                              }),
              # with all boroughs, say which borough each station is in
              station = if (input$subway_borough == ALL_BOROUGHS)
                          paste0(station, "<br>", tools::toTitleCase(tolower(boro_nm))) else station)
     p <- ggplot(d, aes(x = n, y = reorder(station, n), fill = selected, key = station_name,
-                       text = paste0(station, ": ", format(n, big.mark = ","), " complaints"))) +
+                       text = paste0(station_label(station_name), ": ", format(n, big.mark = ","),
+                                     " complaints"))) +
       geom_col(width = 0.4) +
       scale_fill_manual(values = c(`TRUE` = dv_orange, `FALSE` = dv_grey), guide = "none") +
       # same x axis for every borough
@@ -136,15 +149,27 @@ subway_server <- function(input, output, session) {
       labs(x = "Subway complaints", y = NULL) +
       theme_dv +
       theme(panel.grid.major.y = element_blank())
+    # Fixed margins and label width, so the chart does not move inside its card
+    # when the borough changes
     ggplotly(p, tooltip = "text", source = "subway_bars") |>
       event_register("plotly_click") |>
       config(displayModeBar = FALSE) |>
-      layout(showlegend = FALSE)
+      layout(showlegend = FALSE,
+             margin = list(l = 140, r = 15, t = 10, b = 50),
+             yaxis = list(automargin = FALSE, tickfont = list(size = 11)),
+             xaxis = list(automargin = FALSE))
   })
 
   # Hourly share: every one of the 5 stations in light grey, all subway complaints in black,
   # and the selected station in orange on top (as in the Nov 22 interactive subway figure).
   # The axes stay the same for every borough and station.
+  output$subway_station_title <- renderText({
+    req(input$subway_station)
+    paste0("Hourly share of complaints: ",
+           if (input$subway_station == ALL_STATIONS) "top 5 stations" else station_label(input$subway_station),
+           ", ", borough_name())
+  })
+
   output$subway_station_chart <- renderPlotly({
     req(input$subway_station)
     d <- top5_hour()
@@ -175,13 +200,10 @@ subway_server <- function(input, output, session) {
                           name = NULL) +
       scale_x_continuous(breaks = seq(0, 21, 3), limits = c(0, 23)) +
       scale_y_continuous(labels = scales::label_percent(), limits = c(0, share_max)) +
-      labs(title = paste0("Hourly share of complaints: ",
-                          if (nrow(picked) > 0) station_label(input$subway_station) else "top 5 stations",
-                          ", ", borough_name()),
-           x = "Hour of the day", y = "Share of the station's complaints") +
+      labs(x = "Hour of the day", y = "Share of the station's complaints") +
       theme_dv
     ggplotly(p, tooltip = "text") |>
       config(displayModeBar = FALSE) |>
-      layout(legend = list(x = 1.02, y = 1))   # legend on the right, so the chart stays short
+      layout(legend = list(x = 1.02, y = 1), margin = list(t = 10))   # legend on the right, so the chart stays short
   })
 }

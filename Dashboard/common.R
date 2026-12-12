@@ -58,6 +58,10 @@ dv_css <- tags$style(HTML("
   .clickable { cursor: pointer; }
   .clickable:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
   .small-note { color: #6c757d; font-size: 0.8rem; }
+  .chart-title { font-weight: 700; font-size: 1rem; margin: 0; }   /* wraps when the card gets narrow */
+  .chart-subtitle { font-size: 0.95rem; margin: 0; }
+  .tab-link { font-weight: 700; color: #2E75B6; text-decoration: underline; cursor: pointer; }
+  #victim_precinct_map .legend { font-size: 10px; line-height: 12px; padding: 3px 6px; }   /* small map: small legend */
 "))
 
 # Card with a header bar and an expand button (bottom right) that opens it full screen
@@ -65,4 +69,47 @@ dv_card <- function(title, ..., height = NULL) {
   card(full_screen = TRUE, height = height,
        card_header(title),
        card_body(...))
+}
+
+# Chart title as page text above the chart (not inside the plot), so it wraps instead of
+# being cut off when the window gets narrow. id = a textOutput made in the server.
+dv_chart_title <- function(id) {
+  textOutput(id, container = function(...) tags$p(class = "chart-title", ...))
+}
+
+
+# Maps
+# Bronx bounds (with a small margin): the maps cannot be panned outside them
+bronx_bbox <- sf::st_bbox(bronx_outline)
+bronx_bounds <- list(lng1 = bronx_bbox[["xmin"]] - 0.03, lat1 = bronx_bbox[["ymin"]] - 0.02,
+                     lng2 = bronx_bbox[["xmax"]] + 0.03, lat2 = bronx_bbox[["ymax"]] + 0.02)
+
+# Map options: no zoom with the mouse wheel or trackpad, only with the +/- buttons,
+# and no further in than street level.
+# locked = TRUE for the small precinct maps: no zoom and no drag at all, only clicks
+dv_map_options <- function(locked = FALSE) {
+  if (locked) {
+    leafletOptions(zoomControl = FALSE, dragging = FALSE, scrollWheelZoom = FALSE,
+                   doubleClickZoom = FALSE, boxZoom = FALSE, touchZoom = FALSE,
+                   keyboard = FALSE)
+  } else {
+    leafletOptions(scrollWheelZoom = FALSE, doubleClickZoom = FALSE, maxZoom = 17,
+                   maxBounds = list(c(bronx_bounds$lat1, bronx_bounds$lng1),
+                                    c(bronx_bounds$lat2, bronx_bounds$lng2)),
+                   maxBoundsViscosity = 1)
+  }
+}
+
+# The furthest a map can zoom out is the whole Bronx
+# (the zoom level is worked out in the browser, as it depends on the size of the map)
+dv_bronx_min_zoom <- function(map) {
+  htmlwidgets::onRender(map, "
+    function(el, x, b) {
+      var m = this;
+      var bronx = L.latLngBounds([b.lat1, b.lng1], [b.lat2, b.lng2]);
+      function limit() { m.setMinZoom(m.getBoundsZoom(bronx)); }
+      m.whenReady(limit);
+      m.on('resize', limit);   // the expand button makes the map bigger
+    }", data = list(lng1 = bronx_bbox[["xmin"]], lat1 = bronx_bbox[["ymin"]],
+                    lng2 = bronx_bbox[["xmax"]], lat2 = bronx_bbox[["ymax"]]))
 }

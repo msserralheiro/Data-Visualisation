@@ -30,7 +30,7 @@ Controls: offense menu (only offenses with dots), click a bar (selects the offen
 **Subway.** 
 Top-5 stations bar chart
 Weekday x hour heatmap 
-Hourly share of each station against all subway complaints 
+Hourly share of each station against all subway complaints (with "All boroughs" and "All 5 stations": the top 5 stations of every borough, 20 lines; the bar chart keeps the city's top 5)
 Ridership figure 
 Controls: borough (or "All boroughs"), station menu, click a station's bar.
 

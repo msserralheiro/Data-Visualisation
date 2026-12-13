@@ -1,6 +1,6 @@
 # Data Visualization - Group Project
 # NYPD Complaint Data (2020-2026)
-# Street offense concentration inside each Bronx precinct, and a check on police presence
+# Street offense concentration inside each Bronx precinct, and a check with victim-reported offenses only
 
 if (!exists("bronx_street")) source("R_Scripts/DV_Bronx_Data.R")
 
@@ -124,22 +124,23 @@ ggsave("Figures/EDA/Streets/Street_Offense_Concentration_by_Precinct.png",
 # 5. Check: does the ranking hold with victim-reported offenses only
 victim_reported <- c("ROBBERY", "FELONY ASSAULT", "ASSAULT 3 & RELATED OFFENSES",
                      "GRAND LARCENY", "PETIT LARCENY", "GRAND LARCENY OF MOTOR VEHICLE")
-police_initiated <- c("DANGEROUS DRUGS", "VEHICLE AND TRAFFIC LAWS", "DANGEROUS WEAPONS")
+# Offenses without an individual victim, which usually come to police attention through officers
+no_person_victim <- c("DANGEROUS DRUGS", "VEHICLE AND TRAFFIC LAWS", "DANGEROUS WEAPONS")
 
 ranking <- street_pct |>
   mutate(group = case_when(ofns_desc %in% victim_reported  ~ "victim_reported",
-                           ofns_desc %in% police_initiated ~ "police_initiated",
+                           ofns_desc %in% no_person_victim ~ "no_person_victim",
                            TRUE                            ~ "other")) |>
   count(precinct, group) |>
   pivot_wider(names_from = group, values_from = n, values_fill = 0) |>
   left_join(select(precinct_blocks, precinct, blocks), by = "precinct") |>
-  mutate(all = victim_reported + police_initiated + other,
+  mutate(all = victim_reported + no_person_victim + other,
          victim_per_block = victim_reported / blocks,
          rank_victim_per_block = min_rank(desc(victim_per_block)),
          rank_all = min_rank(desc(all)),
          rank_victim_reported = min_rank(desc(victim_reported)),
-         rank_police_initiated = min_rank(desc(police_initiated)),
-         police_share = police_initiated / all) |>
+         rank_no_person_victim = min_rank(desc(no_person_victim)),
+         no_victim_share = no_person_victim / all) |>
   arrange(rank_all)
 
 ranking |>
@@ -148,7 +149,7 @@ ranking |>
             rank_victim = rank_victim_reported,
             moved = rank_all - rank_victim_reported,
             rank_per_block = rank_victim_per_block,
-            police = scales::percent(police_share, accuracy = 1)) |>
+            no_victim = scales::percent(no_victim_share, accuracy = 1)) |>
   print(n = Inf)
 
 # Check: How many of the 66 busiest blocks are also among the 66 

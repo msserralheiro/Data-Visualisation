@@ -30,7 +30,8 @@ subway_ui <- function() {
                "Choose one of its 5 stations with the most complaints, or click its bar,",
                "to compare the station's hours with all subway complaints.",
                "\"All 5 stations\" shows every station's line at once; hover a line to see its station.",
-               "\"All boroughs\" shows the whole city and its 5 stations with the most complaints.")),
+               "\"All boroughs\" shows the whole city and its 5 stations with the most complaints;",
+               "the hourly chart then shows the top 5 stations of every borough (20 lines).")),
     layout_columns(
       col_widths = c(5, 7),
       dv_card("Top 5 stations (click a bar)",
@@ -56,6 +57,10 @@ subway_server <- function(input, output, session) {
 
   top5_hour <- reactive({
     semi_join(subway_station_hour, top5(), by = c("boro_nm", "station_name"))  })
+
+  # All boroughs: the hourly chart shows the top 5 stations of every borough (20 lines),
+  # also when one station is selected
+  every_top5 <- reactive({ input$subway_borough == ALL_BOROUGHS })
 
   observeEvent(input$subway_borough, {
     stations <- top5() |>
@@ -129,19 +134,23 @@ subway_server <- function(input, output, session) {
   output$subway_station_title <- renderText({
     req(input$subway_station)
     paste0("Hourly share of complaints: ",
-           if (input$subway_station == ALL_STATIONS) "top 5 stations" else station_label(input$subway_station),
+           if (input$subway_station != ALL_STATIONS) station_label(input$subway_station)
+           else if (every_top5()) "top 5 stations of each borough"
+           else "top 5 stations",
            ", ", borough_name())  })
 
   output$subway_station_chart <- renderPlotly({
     req(input$subway_station)
-    d <- top5_hour()
+    d <- if (every_top5()) subway_station_hour else top5_hour()
     req(nrow(d) > 0)
-    picked <- filter(d, station_name == input$subway_station)   # empty for "All 5 stations"
+    each <- if (every_top5()) "Top 5 stations of each borough" else "Each of the 5 stations"
+    picked <- semi_join(d, filter(top5(), station_name == input$subway_station),   # empty for "All 5 stations"
+                        by = c("boro_nm", "station_name"))
 
     p <- ggplot(mapping = aes(x = hour, y = share)) +
       geom_line(data = d,
-                aes(group = station_name, colour = "Each of the 5 stations",
-                    text = paste0(station_label(station_name), ", ", hour, ":00: ",
+                aes(group = paste(boro_nm, station_name), colour = each,
+                    text = paste0(station_label(station_name), " (", station_label(boro_nm), "), ", hour, ":00: ",
                                   scales::percent(share, accuracy = 0.1), " (", n, " complaints)")),
                 linewidth = 0.6) +
       geom_line(data = subway_hour,
@@ -154,10 +163,9 @@ subway_server <- function(input, output, session) {
                        text = paste0(station_label(station_name), ", ", hour, ":00: ",
                                      scales::percent(share, accuracy = 0.1), " (", n, " complaints)")),
                    linewidth = 1.3)) +
-      scale_colour_manual(values = c("Each of the 5 stations" = "grey80",
-                                     "All subway complaints" = "black",
-                                     "Selected station" = dv_orange),
-                          breaks = c("Selected station", "Each of the 5 stations", "All subway complaints"),
+      scale_colour_manual(values = setNames(c("grey80", "black", dv_orange),
+                                            c(each, "All subway complaints", "Selected station")),
+                          breaks = c("Selected station", each, "All subway complaints"),
                           name = NULL) +
       scale_x_continuous(breaks = seq(0, 21, 3), limits = c(0, 23)) +
       scale_y_continuous(labels = scales::label_percent(), limits = c(0, share_max)) +

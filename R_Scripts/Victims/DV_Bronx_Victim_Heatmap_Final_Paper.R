@@ -2,6 +2,11 @@
 # Adapted from Mariana's Dashboard/tab_victims.R
 # Only formatting is adjusted for the IEEE template requirements.
 
+# AI assistance: ChatGPT was used to help adapt the R code
+# and adjust the heatmap formatting for the IEEE paper.
+# The code, calculations and visualizations were reviewed
+# and checked in RStudio.
+
 library(dplyr)
 library(tidyr)
 library(ggplot2)

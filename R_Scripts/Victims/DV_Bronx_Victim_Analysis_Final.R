@@ -21,6 +21,11 @@
 # Run DV_Data_Loading.R before running this script.
 # In GitHub, the data-loading script is in R_Scripts.
 
+# AI assistance: ChatGPT was used to help develop and
+# explain parts of the R code, charts, and comments.
+# The analysis uses methods discussed in class.
+# The code and results were reviewed and checked in RStudio.
+
 ### LIBRARIES
 
 library(dplyr)

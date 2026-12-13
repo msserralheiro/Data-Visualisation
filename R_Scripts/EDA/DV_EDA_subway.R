@@ -196,6 +196,21 @@ p3
 ggsave("Figures/EDA/Subway/HeatMap_Subway_Complaints_hour_wday.png", 
        plot = p3, width = 9, height = 5.5, dpi = 300)
 
+# Check default times: share of each hour's complaints recorded at exactly HH:00:00
+subway_data |>
+  mutate(tm = as.character(cmplnt_fr_tm),hour = as.integer(substr(tm, 1, 2))) |>
+  group_by(hour) |>
+  summarise(n= n(), at_exact_hour = sum(substr(tm, 4, 8) == "00:00"),
+            pct_exact = round(100 * at_exact_hour / n, 1)) |>
+  print(n = 24)
+
+# Exact 00:00 and 12:00 against the neighboring minutes (professor suggestion)
+subway_data |>
+  mutate(tm = as.character(cmplnt_fr_tm)) |>
+  filter(tm %in% c("23:58:00", "23:59:00", "00:00:00", "00:01:00", "00:02:00",
+                   "11:58:00", "11:59:00", "12:00:00", "12:01:00", "12:02:00")) |>
+  count(tm)
+
 ## Question: "At what hours are subway complaints concentrated?"
 p3_hour <- subway_data |> count(hour) |>
   ggplot(aes(hour, n)) +
